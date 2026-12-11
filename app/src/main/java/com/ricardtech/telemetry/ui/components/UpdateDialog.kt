@@ -43,7 +43,7 @@ fun UpdateAvailableDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Uma nova versão do Ricard Tech — Telemetria & Analytics está disponível na Loja de APK.",
+                    text = "Uma nova versão do Ricard Tech — Telemetria e Análise está disponível na Loja de Aplicativos.",
                     style = MaterialTheme.typography.bodySmall
                 )
                 Row(

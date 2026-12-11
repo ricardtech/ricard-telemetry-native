@@ -250,7 +250,7 @@ private fun ErrorDetailBottomSheet(
 
             if (!error.sdkVersion.isNullOrBlank()) {
                 Text(
-                    text = "SDK: ${error.sdkVersion}",
+                    text = "Biblioteca: ${error.sdkVersion}",
                     style = MaterialTheme.typography.labelSmall,
                     fontFamily = FontFamily.Monospace,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -304,7 +304,7 @@ private fun ErrorDetailBottomSheet(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Stack Trace", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                            Text("Rastreamento de Pilha", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                             TextButton(onClick = {
                                 clipboard.setText(AnnotatedString(error.stackTrace))
                             }) {

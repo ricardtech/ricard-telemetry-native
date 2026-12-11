@@ -82,7 +82,7 @@ fun OverviewScreen(
                     KpiCard(
                         title = "Banda Total (API)",
                         value = formatBytes(state.totalBandwidthBytes),
-                        subtitle = "${state.totalRequests} reqs",
+                        subtitle = "${state.totalRequests} requisições",
                         modifier = Modifier.weight(1f)
                     )
                     KpiCard(
@@ -230,6 +230,32 @@ fun OverviewScreen(
                             color = PrimaryBlue,
                             trackColor = MaterialTheme.colorScheme.surfaceVariant
                         )
+                    }
+                }
+            }
+        }
+
+        if (state.topCountries.isNotEmpty()) {
+            item {
+                Text(
+                    text = "Principais Países",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            item {
+                Card(
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                ) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        state.topCountries.take(6).forEach { c ->
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("${com.ricardtech.telemetry.ui.components.countryFlagEmoji(c.name)} ${c.name}", style = MaterialTheme.typography.bodySmall)
+                                Text("${c.value.toLong()}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = PrimaryBlue)
+                            }
+                        }
                     }
                 }
             }

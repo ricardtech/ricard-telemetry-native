@@ -77,7 +77,7 @@ fun RicardBrandLogoBadge(modifier: Modifier = Modifier) {
                 fontWeight = FontWeight.Bold
             )
             Text(
-                text = "TELEMETRIA & ANALYTICS",
+                text = "TELEMETRIA E ANÁLISE",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.SemiBold,

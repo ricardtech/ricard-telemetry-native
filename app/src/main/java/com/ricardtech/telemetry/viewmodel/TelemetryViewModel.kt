@@ -65,6 +65,8 @@ data class TelemetryUiState(
     val topAppVersions: List<TopNItem> = emptyList(),
     val topEvents: List<TopNItem> = emptyList(),
     val topDevices: List<DeviceDetailedItem> = emptyList(),
+    val trafficSources: List<TopNItem> = emptyList(),
+    val topProps: List<PropItem> = emptyList(),
     val engagement: EngagementStats? = null,
     val liveSessions: List<SessionItem> = emptyList(),
     val historicalSessions: PaginatedActivities? = null,
@@ -72,6 +74,8 @@ data class TelemetryUiState(
     val shares: List<AppShareDto> = emptyList(),
     val s3Config: S3ExportConfig = S3ExportConfig(),
     val monitors: List<MonitorItem> = emptyList(),
+    val databases: List<DbHealthItem> = emptyList(),
+    val selectedMonitorHistory: List<MonitorHistoryItem> = emptyList(),
     val availableUpdate: AppUpdateInfo? = null,
     val checkingUpdate: Boolean = false,
     val statusMessage: String? = null
@@ -359,6 +363,8 @@ class TelemetryViewModel(application: Application) : AndroidViewModel(applicatio
             val versD = async { runCatching { api().getTopAppVersions(targetAppId, from, to) }.getOrDefault(emptyList()) }
             val eventsD = async { runCatching { api().getTopEvents(targetAppId, from, to) }.getOrDefault(emptyList()) }
             val devicesD = async { runCatching { api().getTopDevicesDetailed(targetAppId, from, to) }.getOrDefault(emptyList()) }
+            val sourcesD = async { runCatching { api().getTrafficSources(targetAppId, from, to) }.getOrDefault(emptyList()) }
+            val propsD = async { runCatching { api().getTopProps(targetAppId, from, to) }.getOrDefault(emptyList()) }
             val engD = async { runCatching { api().getEngagement(targetAppId, from, to) }.getOrNull() }
             val liveD = async { runCatching { api().getLiveSessions(targetAppId) }.getOrDefault(emptyList()) }
             val histD = async { runCatching { api().getHistoricalSessions(targetAppId, 1, 25) }.getOrNull() }
@@ -366,6 +372,7 @@ class TelemetryViewModel(application: Application) : AndroidViewModel(applicatio
             val sharesD = async { runCatching { api().listShares(targetAppId) }.getOrDefault(emptyList()) }
             val s3D = async { runCatching { api().getS3Export(targetAppId) }.getOrNull() }
             val monD = async { runCatching { api().listMonitors() }.getOrDefault(emptyList()) }
+            val dbsD = async { runCatching { api().getDatabasesHealth() }.getOrDefault(emptyList()) }
 
             _state.update {
                 it.copy(
@@ -374,13 +381,16 @@ class TelemetryViewModel(application: Application) : AndroidViewModel(applicatio
                     topAppVersions = versD.await(),
                     topEvents = eventsD.await(),
                     topDevices = devicesD.await(),
+                    trafficSources = sourcesD.await(),
+                    topProps = propsD.await(),
                     engagement = engD.await(),
                     liveSessions = liveD.await(),
                     historicalSessions = histD.await(),
                     alerts = alertsD.await(),
                     shares = sharesD.await(),
                     s3Config = s3D.await() ?: S3ExportConfig(),
-                    monitors = monD.await()
+                    monitors = monD.await(),
+                    databases = dbsD.await()
                 )
             }
         }
@@ -512,5 +522,58 @@ class TelemetryViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun dismissUpdateDialog() {
         _state.update { it.copy(availableUpdate = null) }
+    }
+
+    fun createMonitor(name: String, target: String, intervalSeconds: Long) {
+        viewModelScope.launch {
+            runCatching {
+                api().createMonitor(CreateMonitorRequest(name.trim(), "http", target.trim(), intervalSeconds))
+                val list = api().listMonitors()
+                _state.update { it.copy(monitors = list, statusMessage = "Monitor '${name.trim()}' criado.") }
+            }.onFailure { e ->
+                _state.update { it.copy(statusMessage = "Erro ao criar monitor: ${e.message}") }
+            }
+        }
+    }
+
+    fun deleteMonitor(id: Long) {
+        viewModelScope.launch {
+            runCatching {
+                api().deleteMonitor(id)
+                val list = api().listMonitors()
+                _state.update { it.copy(monitors = list, statusMessage = "Monitor excluído.") }
+            }.onFailure { e ->
+                _state.update { it.copy(statusMessage = "Erro ao excluir monitor: ${e.message}") }
+            }
+        }
+    }
+
+    fun loadMonitorHistory(id: Long) {
+        viewModelScope.launch {
+            val hist = runCatching { api().getMonitorHistory(id) }.getOrDefault(emptyList())
+            _state.update { it.copy(selectedMonitorHistory = hist) }
+        }
+    }
+
+    fun testTelegramAlert(appId: String) {
+        viewModelScope.launch {
+            runCatching {
+                api().testTelegramAlert(appId)
+                _state.update { it.copy(statusMessage = "Alerta de teste enviado pelo Telegram!") }
+            }.onFailure { e ->
+                _state.update { it.copy(statusMessage = "Falha no teste Telegram: ${e.message}") }
+            }
+        }
+    }
+
+    fun testWhatsgoAlert(appId: String) {
+        viewModelScope.launch {
+            runCatching {
+                api().testWhatsgoAlert(appId)
+                _state.update { it.copy(statusMessage = "Alerta de teste enviado pelo WhatsApp!") }
+            }.onFailure { e ->
+                _state.update { it.copy(statusMessage = "Falha no teste WhatsApp: ${e.message}") }
+            }
+        }
     }
 }

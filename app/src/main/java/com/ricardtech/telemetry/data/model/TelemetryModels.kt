@@ -81,12 +81,50 @@ data class S3ExportConfig(
 )
 
 data class MonitorItem(
-    val id: String = "",
+    val id: Long = 0L,
     val name: String = "",
-    val url: String = "",
-    val status: String = "up",
-    val latencyMs: Long = 0L,
-    val enabled: Boolean = true
+    val kind: String = "http",
+    val target: String = "",
+    val threshold: Double = 0.0,
+    val intervalSeconds: Long = 300L,
+    val enabled: Boolean = true,
+    val lastStatus: String = "unknown",
+    val lastCheckedAt: String? = null,
+    val lastError: String? = null
+)
+
+data class CreateMonitorRequest(
+    val name: String,
+    val kind: String = "http",
+    val target: String,
+    val intervalSeconds: Long = 300L
+)
+
+data class MonitorHistoryItem(
+    val id: Long = 0L,
+    val checkedAt: String = "",
+    val status: String = "",
+    val detail: String? = null
+)
+
+data class DbHealthItem(
+    val name: String = "",
+    val engine: String = "",
+    val endpoint: String = "",
+    val status: String = "",
+    val latencyMs: Long = 0L
+)
+
+data class AppAlertsConfig(
+    val telegramEnabled: Boolean = false,
+    val telegramBotToken: String = "",
+    val telegramChatId: String = "",
+    val whatsgoEnabled: Boolean = false,
+    val whatsgoUrl: String = "",
+    val whatsgoInstance: String = "",
+    val whatsgoToken: String = "",
+    val whatsgoPhone: String = "",
+    val notifyOnError: Boolean = true
 )
 
 data class DeviceDetailedItem(
@@ -99,7 +137,14 @@ data class DeviceDetailedItem(
 data class EngagementStats(
     val avgSessionDuration: Double = 0.0,
     val avgEventsPerSession: Double = 0.0,
+    val viewsPerVisit: Double = 0.0,
     val bounceRate: Double = 0.0
+)
+
+data class PropItem(
+    val stringKey: String = "",
+    val stringValue: String = "",
+    val events: Long = 0L
 )
 
 data class SessionItem(

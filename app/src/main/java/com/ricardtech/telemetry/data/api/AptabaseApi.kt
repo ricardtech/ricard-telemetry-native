@@ -113,6 +113,20 @@ interface AptabaseApi {
         @Query("dateTo") dateTo: String
     ): EngagementStats
 
+    @GET("api/_stats/traffic-sources")
+    suspend fun getTrafficSources(
+        @Query("appId") appId: String,
+        @Query("dateFrom") dateFrom: String,
+        @Query("dateTo") dateTo: String
+    ): List<TopNItem>
+
+    @GET("api/_stats/top-props")
+    suspend fun getTopProps(
+        @Query("appId") appId: String,
+        @Query("dateFrom") dateFrom: String,
+        @Query("dateTo") dateTo: String
+    ): List<PropItem>
+
     @GET("api/v0/apps/{appId}/errors")
     suspend fun getAppErrors(@Path("appId") appId: String): List<ErrorItem>
 
@@ -145,4 +159,22 @@ interface AptabaseApi {
 
     @GET("api/monitors")
     suspend fun listMonitors(): List<MonitorItem>
+
+    @POST("api/monitors")
+    suspend fun createMonitor(@Body body: CreateMonitorRequest): MonitorItem
+
+    @DELETE("api/monitors/{id}")
+    suspend fun deleteMonitor(@Path("id") id: Long): Response<Unit>
+
+    @GET("api/monitors/{id}/history")
+    suspend fun getMonitorHistory(@Path("id") id: Long): List<MonitorHistoryItem>
+
+    @GET("api/monitors/databases")
+    suspend fun getDatabasesHealth(): List<DbHealthItem>
+
+    @POST("api/apps/{appId}/alerts/test-telegram")
+    suspend fun testTelegramAlert(@Path("appId") appId: String): Response<Unit>
+
+    @POST("api/apps/{appId}/alerts/test-whatsgo")
+    suspend fun testWhatsgoAlert(@Path("appId") appId: String): Response<Unit>
 }

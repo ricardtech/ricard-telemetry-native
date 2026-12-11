@@ -219,6 +219,11 @@ private fun TelemetryMainShell(vm: TelemetryViewModel) {
                     onRemoveShare = { id, email -> vm.removeShare(id, email) },
                     onSaveS3 = { id, cfg -> vm.saveS3Export(id, cfg) },
                     onSyncS3 = { id -> vm.syncS3Export(id) },
+                    onCreateMonitor = { n, t, i -> vm.createMonitor(n, t, i) },
+                    onDeleteMonitor = { id -> vm.deleteMonitor(id) },
+                    onOpenMonitorHistory = { id -> vm.loadMonitorHistory(id) },
+                    onTestTelegram = { id -> vm.testTelegramAlert(id) },
+                    onTestWhatsgo = { id -> vm.testWhatsgoAlert(id) },
                     onCheckUpdates = { vm.checkForUpdates(manual = true) },
                     onToggleTheme = { vm.toggleDarkMode() },
                     onLogout = { vm.logout() }

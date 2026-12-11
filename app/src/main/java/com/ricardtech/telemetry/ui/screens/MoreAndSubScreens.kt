@@ -62,6 +62,11 @@ fun MoreHubScreen(
     onRemoveShare: (String, String) -> Unit,
     onSaveS3: (String, S3ExportConfig) -> Unit,
     onSyncS3: (String) -> Unit,
+    onCreateMonitor: (String, String, Long) -> Unit,
+    onDeleteMonitor: (Long) -> Unit,
+    onOpenMonitorHistory: (Long) -> Unit,
+    onTestTelegram: (String) -> Unit,
+    onTestWhatsgo: (String) -> Unit,
     onCheckUpdates: () -> Unit,
     onToggleTheme: () -> Unit,
     onLogout: () -> Unit
@@ -76,16 +81,16 @@ fun MoreHubScreen(
             onLogout = onLogout
         )
         MoreSubScreen.DASHBOARD -> SubScreenScaffold("Painel do Aplicativo", { onNavigateSub(MoreSubScreen.MENU) }) {
-            AnalyticsSubContent(state)
+            DashboardSubContent(state)
         }
         MoreSubScreen.ANALYTICS -> SubScreenScaffold("Análise Detalhada", { onNavigateSub(MoreSubScreen.MENU) }) {
             AnalyticsSubContent(state)
         }
-        MoreSubScreen.USAGE -> SubScreenScaffold("Uso & Banda", { onNavigateSub(MoreSubScreen.MENU) }) {
+        MoreSubScreen.USAGE -> SubScreenScaffold("Uso e Banda", { onNavigateSub(MoreSubScreen.MENU) }) {
             UsageSubContent(state)
         }
         MoreSubScreen.MONITORS -> SubScreenScaffold("Monitores e Alertas", { onNavigateSub(MoreSubScreen.MENU) }) {
-            MonitorsSubContent(state)
+            MonitorsSubContent(state, onCreateMonitor, onDeleteMonitor, onOpenMonitorHistory)
         }
         MoreSubScreen.LIVE -> SubScreenScaffold("Visualização ao Vivo", { onNavigateSub(MoreSubScreen.MENU) }) {
             LiveSubContent(state, onOpenTimeline)
@@ -99,7 +104,7 @@ fun MoreHubScreen(
         MoreSubScreen.EXPORT -> SubScreenScaffold("Exportar Dados", { onNavigateSub(MoreSubScreen.MENU) }) {
             ExportSubContent(state, onSaveS3, onSyncS3)
         }
-        MoreSubScreen.INSTRUCTIONS -> SubScreenScaffold("Instruções & SDK", { onNavigateSub(MoreSubScreen.MENU) }) {
+        MoreSubScreen.INSTRUCTIONS -> SubScreenScaffold("Instruções de Integração", { onNavigateSub(MoreSubScreen.MENU) }) {
             InstructionsSubContent(state)
         }
         MoreSubScreen.SETTINGS -> SubScreenScaffold("Configurações", { onNavigateSub(MoreSubScreen.MENU) }) {
@@ -112,6 +117,8 @@ fun MoreHubScreen(
                 },
                 onAddShare = onAddShare,
                 onRemoveShare = onRemoveShare,
+                onTestTelegram = onTestTelegram,
+                onTestWhatsgo = onTestWhatsgo,
                 onCheckUpdates = onCheckUpdates,
                 onToggleTheme = onToggleTheme,
                 onLogout = onLogout
@@ -238,10 +245,10 @@ private fun MoreMenuCards(
 
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                MenuActionCard("Instruções (SDK)", "App Key, Web & Kotlin SDK", Icons.Default.Code, Modifier.weight(1f)) {
+                MenuActionCard("Instruções", "Chave do app, Web e Kotlin", Icons.Default.Code, Modifier.weight(1f)) {
                     openAppScoped(MoreSubScreen.INSTRUCTIONS)
                 }
-                MenuActionCard("Configurações", "App Key, equipe e updates", Icons.Default.Settings, Modifier.weight(1f)) {
+                MenuActionCard("Configurações", "Chave, equipe e atualizações", Icons.Default.Settings, Modifier.weight(1f)) {
                     openAppScoped(MoreSubScreen.SETTINGS)
                 }
             }
@@ -260,7 +267,7 @@ private fun MoreMenuCards(
         item {
             MenuListTile(
                 title = "Verificar Atualizações",
-                subtitle = if (state.checkingUpdate) "Consultando Loja de APK..." else "Versão instalada: v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                subtitle = if (state.checkingUpdate) "Consultando Loja de Aplicativos..." else "Versão instalada: v${BuildConfig.VERSION_NAME} (Código ${BuildConfig.VERSION_CODE})",
                 icon = Icons.Default.SystemUpdate,
                 onClick = onCheckUpdates
             )
@@ -268,7 +275,7 @@ private fun MoreMenuCards(
 
         item {
             MenuListTile(
-                title = if (state.darkMode) "Tema: Escuro (Appwrite)" else "Tema: Claro",
+                title = if (state.darkMode) "Tema: Escuro" else "Tema: Claro",
                 subtitle = "Toque para alternar a aparência",
                 icon = if (state.darkMode) Icons.Default.DarkMode else Icons.Default.LightMode,
                 onClick = onToggleTheme
@@ -522,10 +529,10 @@ private fun ExportSubContent(
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Sincronização RustFS / S3", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    OutlinedTextField(value = endpoint, onValueChange = { endpoint = it }, label = { Text("Endpoint S3") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = bucket, onValueChange = { bucket = it }, label = { Text("Bucket") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = accessKey, onValueChange = { accessKey = it }, label = { Text("Access Key") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = secretKey, onValueChange = { secretKey = it }, label = { Text("Secret Key") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = endpoint, onValueChange = { endpoint = it }, label = { Text("Endereço do Servidor S3") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = bucket, onValueChange = { bucket = it }, label = { Text("Repositório (Bucket)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = accessKey, onValueChange = { accessKey = it }, label = { Text("Chave de Acesso") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = secretKey, onValueChange = { secretKey = it }, label = { Text("Chave Secreta") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(
                             onClick = {
@@ -705,18 +712,68 @@ private fun SessionsSubContent(state: TelemetryUiState, onOpenTimeline: (String)
 }
 
 @Composable
-private fun MonitorsSubContent(state: TelemetryUiState) {
+private fun DashboardSubContent(state: TelemetryUiState) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        state.engagement?.let { eng ->
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    KpiCard("Eventos / Visita", String.format("%.1f", if (eng.viewsPerVisit > 0) eng.viewsPerVisit else eng.avgEventsPerSession), modifier = Modifier.weight(1f))
+                    KpiCard("Taxa de Rejeição", String.format("%.1f%%", eng.bounceRate), modifier = Modifier.weight(1f))
+                }
+            }
+        }
+        item { TopListCard("Fontes de Tráfego", state.trafficSources.map { it.name to it.value.toLong() }) }
+        item { TopListCard("Principais Propriedades", state.topProps.map { "${it.stringKey}: ${it.stringValue}" to it.events }) }
+        item { TopListCard("Principais Eventos", state.topEvents.map { it.name to it.value.toLong() }) }
+        item { TopListCard("Sistemas Operacionais", state.topOs.map { it.name to it.value.toLong() }) }
+        item { TopListCard("Versões do Aplicativo", state.topAppVersions.map { it.name to it.value.toLong() }) }
+        item { TopListCard("Países", state.topCountries.map { "${countryFlagEmoji(it.name)} ${it.name}" to it.value.toLong() }) }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MonitorsSubContent(
+    state: TelemetryUiState,
+    onCreateMonitor: (String, String, Long) -> Unit,
+    onDeleteMonitor: (Long) -> Unit,
+    onOpenMonitorHistory: (Long) -> Unit
+) {
+    var showCreate by remember { mutableStateOf(false) }
+    var selectedMonitorId by remember { mutableStateOf<Long?>(null) }
+    val okCount = state.monitors.count { it.lastStatus == "ok" }
+    val failCount = state.monitors.count { it.lastStatus == "falha" }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        if (state.monitors.isEmpty() && state.alerts.isEmpty()) {
-            item {
-                Text("Nenhum monitor ou alerta configurado.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                KpiCard("Operacionais", okCount.toString(), accentColor = SuccessGreen, modifier = Modifier.weight(1f))
+                KpiCard("Em Falha", failCount.toString(), accentColor = DangerRed, modifier = Modifier.weight(1f))
+                KpiCard("Total", state.monitors.size.toString(), modifier = Modifier.weight(1f))
             }
-        } else {
-            items(state.monitors, key = { "m_${it.id}" }) { mon ->
+        }
+
+        item {
+            Button(onClick = { showCreate = true }, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Default.Add, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("Criar Novo Monitor")
+            }
+        }
+
+        if (state.databases.isNotEmpty()) {
+            item {
+                Text("SAÚDE DOS BANCOS DE DADOS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
+            }
+            items(state.databases, key = { "db_${it.name}" }) { db ->
                 Card(
                     shape = RoundedCornerShape(14.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -728,10 +785,44 @@ private fun MonitorsSubContent(state: TelemetryUiState) {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(mon.name, fontWeight = FontWeight.SemiBold)
-                            Text(mon.url, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("${db.name} (${db.engine})", fontWeight = FontWeight.SemiBold)
+                            Text(db.endpoint, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        Text("${mon.latencyMs}ms", color = if (mon.status == "up") SuccessGreen else DangerRed, fontFamily = FontFamily.Monospace)
+                        Text("${db.latencyMs}ms · ${db.status.uppercase()}", color = if (db.status == "ok") SuccessGreen else DangerRed, fontFamily = FontFamily.Monospace)
+                    }
+                }
+            }
+        }
+
+        if (state.monitors.isEmpty() && state.alerts.isEmpty()) {
+            item {
+                Text("Nenhum monitor ou alerta configurado.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        } else {
+            items(state.monitors, key = { "m_${it.id}" }) { mon ->
+                val isOk = mon.lastStatus == "ok"
+                Card(
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    modifier = Modifier.fillMaxWidth().clickable {
+                        selectedMonitorId = mon.id
+                        onOpenMonitorHistory(mon.id)
+                    }
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(mon.name, fontWeight = FontWeight.SemiBold)
+                            Text(mon.target, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("Intervalo: ${mon.intervalSeconds}s · Status: ${mon.lastStatus.uppercase()}", style = MaterialTheme.typography.labelSmall, color = if (isOk) SuccessGreen else DangerRed)
+                        }
+                        IconButton(onClick = { onDeleteMonitor(mon.id) }) {
+                            Icon(Icons.Default.Delete, contentDescription = "Excluir", tint = DangerRed)
+                        }
                     }
                 }
             }
@@ -756,6 +847,52 @@ private fun MonitorsSubContent(state: TelemetryUiState) {
             }
         }
     }
+
+    if (showCreate) {
+        var mName by remember { mutableStateOf("") }
+        var mTarget by remember { mutableStateOf("https://") }
+        AlertDialog(
+            onDismissRequest = { showCreate = false },
+            title = { Text("Novo Monitor") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(value = mName, onValueChange = { mName = it }, label = { Text("Nome do monitor") }, singleLine = true)
+                    OutlinedTextField(value = mTarget, onValueChange = { mTarget = it }, label = { Text("Endereço (URL)") }, singleLine = true)
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    if (mName.isNotBlank() && mTarget.isNotBlank()) {
+                        onCreateMonitor(mName, mTarget, 300L)
+                        showCreate = false
+                    }
+                }) { Text("Criar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCreate = false }) { Text("Cancelar") }
+            }
+        )
+    }
+
+    if (selectedMonitorId != null) {
+        ModalBottomSheet(onDismissRequest = { selectedMonitorId = null }, containerColor = MaterialTheme.colorScheme.surface) {
+            Column(modifier = Modifier.fillMaxWidth().padding(16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Histórico de Disponibilidade", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                if (state.selectedMonitorHistory.isEmpty()) {
+                    Text("Sem registros de verificação.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    LazyColumn(modifier = Modifier.heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(state.selectedMonitorHistory.take(25), key = { it.id }) { h ->
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(formatIsoDateBr(h.checkedAt), style = MaterialTheme.typography.labelSmall)
+                                Text(h.status.uppercase(), color = if (h.status == "ok") SuccessGreen else DangerRed, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -765,6 +902,8 @@ private fun SettingsSubContent(
     onDeleteApp: (String) -> Unit,
     onAddShare: (String, String) -> Unit,
     onRemoveShare: (String, String) -> Unit,
+    onTestTelegram: (String) -> Unit,
+    onTestWhatsgo: (String) -> Unit,
     onCheckUpdates: () -> Unit,
     onToggleTheme: () -> Unit,
     onLogout: () -> Unit
@@ -789,7 +928,7 @@ private fun SettingsSubContent(
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                 ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Geral & App Key", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text("Geral e Chave do Aplicativo", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -818,6 +957,27 @@ private fun SettingsSubContent(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text("Salvar Alterações")
+                        }
+                    }
+                }
+            }
+
+            item {
+                Card(
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Alertas e Notificações", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text("Envie um disparo de teste pelos canais configurados no servidor:", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = { onTestTelegram(app.id) }, modifier = Modifier.weight(1f)) {
+                                Text("Testar Telegram")
+                            }
+                            OutlinedButton(onClick = { onTestWhatsgo(app.id) }, modifier = Modifier.weight(1f)) {
+                                Text("Testar WhatsApp")
+                            }
                         }
                     }
                 }
@@ -866,10 +1026,10 @@ private fun SettingsSubContent(
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Atualizações & Sistema", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text("Atualizações e Sistema", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     Text("Servidor: ${state.baseUrl}", style = MaterialTheme.typography.bodySmall)
-                    Text("Backend Aptabase: ${state.serverVersion}", style = MaterialTheme.typography.bodySmall)
-                    Text("APK Nativo: v${BuildConfig.VERSION_NAME} (Code ${BuildConfig.VERSION_CODE})", style = MaterialTheme.typography.bodySmall)
+                    Text("Servidor Web: ${state.serverVersion}", style = MaterialTheme.typography.bodySmall)
+                    Text("Aplicativo Nativo: v${BuildConfig.VERSION_NAME} (Código ${BuildConfig.VERSION_CODE})", style = MaterialTheme.typography.bodySmall)
                     Button(
                         onClick = onCheckUpdates,
                         enabled = !state.checkingUpdate,
@@ -877,7 +1037,7 @@ private fun SettingsSubContent(
                     ) {
                         Icon(Icons.Default.SystemUpdate, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text(if (state.checkingUpdate) "Verificando..." else "Verificar Atualizações (Loja de APK)")
+                        Text(if (state.checkingUpdate) "Verificando..." else "Verificar Atualizações (Loja Oficial)")
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = onToggleTheme, modifier = Modifier.weight(1f)) {
@@ -900,7 +1060,7 @@ private fun SettingsSubContent(
                 ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Zona de Perigo", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = DangerRed)
-                        Text("Excluir este aplicativo remove permanentemente o acesso e a App Key.", style = MaterialTheme.typography.bodySmall)
+                        Text("Excluir este aplicativo remove permanentemente o acesso e a chave do aplicativo.", style = MaterialTheme.typography.bodySmall)
                         Button(
                             onClick = { confirmDelete = true },
                             colors = ButtonDefaults.buttonColors(containerColor = DangerRed),

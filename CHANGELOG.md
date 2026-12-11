@@ -6,6 +6,22 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.
 
 ---
 
+## [1.2.0] - 11/12/2026
+
+### Adicionado
+- **Paridade Completa de Cards e Ações (`OverviewScreen.kt`, `MoreAndSubScreens.kt`, `AptabaseApi.kt`)**:
+  - **Início**: Adicionado card de **Principais Países** com bandeiras e contagens.
+  - **Painel do Aplicativo**: Tela dedicada com **Eventos / Visita**, **Taxa de Rejeição**, **Fontes de Tráfego** (`/api/_stats/traffic-sources`) e **Principais Propriedades** (`/api/_stats/top-props`).
+  - **Monitores**: Cards de resumo (`Operacionais`, `Em Falha`, `Total`), **Saúde dos Bancos de Dados** (`/api/monitors/databases`), criação de monitor (`POST /api/monitors`), exclusão (`DELETE /api/monitors/{id}`) e histórico de disponibilidade (`GET /api/monitors/{id}/history`).
+  - **Configurações**: Seção **Alertas e Notificações** com disparo de teste para **Telegram** e **WhatsApp** (`test-telegram`, `test-whatsgo`).
+
+### Alterado
+- **100% Português do Brasil (`strings.xml`, `LoginScreen.kt`, `ErrorsScreen.kt`, `MoreAndSubScreens.kt`, `UpdateDialog.kt`)**: Traduzidos integralmente todos os menus, botões, campos e mensagens (nome oficial `Ricard Tech — Telemetria e Análise`, `Instruções de Integração`, `Chave do Aplicativo`, `Rastreamento de Pilha`, `Biblioteca`, `Endereço do Servidor S3`, `Repositório`, `Chave de Acesso`, `Chave Secreta`, `Código`).
+- **Versão (`app/build.gradle.kts`, `build_remote.sh`)**: Atualizada para `1.2.0` (`versionCode = 10200`).
+
+### 📊 Métricas de Código
+- **Total**: **4.545 linhas** de código em **27 arquivos-fonte** (`17` `.kt` · `3` `.kts` · `7` `.xml`).
+
 ## [1.1.0] - 11/12/2026
 
 ### Adicionado

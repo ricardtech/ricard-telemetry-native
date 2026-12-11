@@ -3,7 +3,7 @@
 ## 1. Visão Geral e Propósito
 O **Ricard Tech — Telemetria & Analytics** (`com.ricardtech.telemetry`) é o aplicativo Android nativo oficial para observabilidade, telemetria, análise de uso, monitoramento de erros e gerenciamento de aplicações do servidor **Aptabase** (`https://telemetry.ricardtech.top`).
 
-- **Versão Atual:** `1.1.0` (`versionCode = 10100`)
+- **Versão Atual:** `1.2.0` (`versionCode = 10200`)
 - **Pacote (`applicationId`):** `com.ricardtech.telemetry`
 - **SDK:** `minSdk 24` · `targetSdk 34` · `compileSdk 34` · JVM 17
 - **Stack:** Kotlin 2.0 + Jetpack Compose (BOM `2024.06.00`) + Material 3 + Retrofit 2.11 + OkHttp 4.12 + DataStore Preferences 1.1.1
@@ -11,7 +11,7 @@ O **Ricard Tech — Telemetria & Analytics** (`com.ricardtech.telemetry`) é o a
 ---
 
 ## 2. Identidade Visual e Design System
-- **Nome Oficial:** `Ricard Tech — Telemetria & Analytics` (`strings.xml`).
+- **Nome Oficial:** `Ricard Tech — Telemetria e Análise` (`strings.xml`).
 - **Ícone e Logo (`ic_launcher_foreground.xml`, `ic_launcher_background.xml`, `RicardBrandLogoBadge`, `logo_ricard_telemetry.png`):**
   - Idêntica à logo web do Aptabase (`BrandLogo.vue`): quadrado arredondado com gradiente azul (`#2563EB` → `#60A5FA`), traço de pulso de telemetria branco e ponto indicador no canto superior direito.
 - **Paleta de Cores (`ui/theme/Theme.kt` — Appwrite Blue):**
