@@ -6,6 +6,18 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.
 
 ---
 
+## [1.2.1] - 11/12/2026
+
+### Corrigido
+- **Crash Imediato na Inicialização (R8 / ViewModel / Tema)**:
+  - Adicionadas regras ProGuard/R8 em `app/proguard-rules.pro` preservando construtores `<init>(android.app.Application)` de `AndroidViewModel`/`TelemetryViewModel`, interface `AptabaseApi`, anotações `@SerializedName`, `TypeToken` e `kotlin.Metadata`.
+  - Passado `ViewModelProvider.AndroidViewModelFactory.getInstance(application)` explicitamente em `MainActivity.kt`.
+  - Alterado tema base em `app/src/main/res/values/themes.xml` para `android:Theme.Material.NoActionBar` com fundo `#07090F`, compatível com `ComponentActivity` e `enableEdgeToEdge()`.
+- **Versão (`app/build.gradle.kts`, `build_remote.sh`)**: Atualizada para `1.2.1` (`versionCode = 10201`).
+
+### 📊 Métricas de Código
+- **Total**: **4.549 linhas** de código em **27 arquivos-fonte** (`17` `.kt` · `3` `.kts` · `7` `.xml`).
+
 ## [1.2.0] - 11/12/2026
 
 ### Adicionado

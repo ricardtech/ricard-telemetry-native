@@ -3,11 +3,11 @@
 ## 1. Visão Geral, Propósito e Métricas do Projeto
 O **Ricard Tech — Telemetria e Análise** (`com.ricardtech.telemetry`) é o aplicativo Android nativo oficial para observabilidade, telemetria, análise de tráfego, monitoramento de disponibilidade, acompanhamento de erros e administração de aplicações conectadas ao servidor **Aptabase** (`https://telemetry.ricardtech.top`).
 
-- **Versão Atual:** `1.2.0` (`versionCode = 10200`)
+- **Versão Atual:** `1.2.1` (`versionCode = 10201`)
 - **Identificador do Pacote (`applicationId`):** `com.ricardtech.telemetry`
 - **SDK Android:** `minSdk 24` · `targetSdk 34` · `compileSdk 34` · JVM `17`
 - **Stack Tecnológica:** Kotlin `2.0.0` · Jetpack Compose BOM `2024.06.00` · Material 3 · Navigation Compose `2.7.7` · Lifecycle/ViewModel `2.8.2` · Coroutines `1.8.1` · Retrofit `2.11.0` · OkHttp `4.12.0` · Gson `2.11.0` · DataStore Preferences `1.1.1`
-- **Métricas Atuais de Código-Fonte:** **4.545 linhas** de código em **27 arquivos-fonte** (`17` `.kt` com **4.330 linhas** · `3` `.kts` com **133 linhas** · `7` `.xml` com **82 linhas**).
+- **Métricas Atuais de Código-Fonte:** **4.549 linhas** de código em **27 arquivos-fonte** (`17` `.kt` com **4.333 linhas** · `3` `.kts` com **133 linhas** · `7` `.xml` com **83 linhas**).
 
 ---
 
@@ -75,5 +75,6 @@ Define todos os DTOs serializados via Gson em paridade com o backend Rust do Apt
 
 ## 4. Toolchain, Build, Assinatura e Publicação
 - **Build Remoto (`build_remote.sh`):** Sincroniza o código para `srv01br` (`/root/builds/ricard_telemetry_native`) via `rsync` e executa `./gradlew clean assembleRelease --no-daemon --parallel --max-workers=8` no container `ghcr.io/cirruslabs/android-sdk:34`.
-- **Otimização & Assinatura (`app/build.gradle.kts`, `app/proguard-rules.pro`):** `isMinifyEnabled = true`, `isShrinkResources = true` (R8 ativo preservando `com.ricardtech.telemetry.data.model.**`), assinado com `ricardtech_1000anos.keystore` (v1 + v2).
+- **Otimização & Assinatura (`app/build.gradle.kts`, `app/proguard-rules.pro`):** `isMinifyEnabled = true`, `isShrinkResources = true` (R8 ativo preservando `com.ricardtech.telemetry.data.model.**`, `AptabaseApi`, construtores `AndroidViewModel(Application)`/`TelemetryViewModel`, `TypeToken`, `@SerializedName` e `kotlin.Metadata`), assinado com `ricardtech_1000anos.keystore` (v1 + v2).
+- **Estabilidade de Inicialização (`MainActivity.kt`, `themes.xml`):** `MainActivity` instancia `TelemetryViewModel` via `ViewModelProvider.AndroidViewModelFactory.getInstance(application)` e utiliza `android:Theme.Material.NoActionBar` (`#07090F`) para evitar falhas de reflexão R8 ou incompatibilidade de tema com `ComponentActivity`.
 - **Versionamento e Triplo-Push (`ricard-release.sh`):** Arquivos `.apk` e `.keystore` são ignorados no `.gitignore`; commits e tags são enviados simultaneamente para GitHub (`ricardtech/ricard-telemetry-native`), Forgejo (`RicardTech/ricard-telemetry-native`) e GitLab (`ricard-tech/ricard-telemetry-native`), anexando o APK assinado como asset de Release.
