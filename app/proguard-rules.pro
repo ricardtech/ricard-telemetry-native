@@ -1,0 +1,7 @@
+-keep class com.ricardtech.telemetry.data.model.** { *; }
+-keepclassmembers class com.ricardtech.telemetry.data.model.** { *; }
+-keepattributes Signature
+-keepattributes *Annotation*
+-dontwarn okhttp3.**
+-dontwarn okio.**
+-dontwarn retrofit2.**
