@@ -1,53 +1,79 @@
-# Documentação Técnica Completa — Ricard Tech — Telemetria & Analytics (Android Nativo)
+# Documentação Técnica Completa — Ricard Tech — Telemetria e Análise (Android Nativo)
 
-## 1. Visão Geral e Propósito
-O **Ricard Tech — Telemetria & Analytics** (`com.ricardtech.telemetry`) é o aplicativo Android nativo oficial para observabilidade, telemetria, análise de uso, monitoramento de erros e gerenciamento de aplicações do servidor **Aptabase** (`https://telemetry.ricardtech.top`).
+## 1. Visão Geral, Propósito e Métricas do Projeto
+O **Ricard Tech — Telemetria e Análise** (`com.ricardtech.telemetry`) é o aplicativo Android nativo oficial para observabilidade, telemetria, análise de tráfego, monitoramento de disponibilidade, acompanhamento de erros e administração de aplicações conectadas ao servidor **Aptabase** (`https://telemetry.ricardtech.top`).
 
 - **Versão Atual:** `1.2.0` (`versionCode = 10200`)
-- **Pacote (`applicationId`):** `com.ricardtech.telemetry`
-- **SDK:** `minSdk 24` · `targetSdk 34` · `compileSdk 34` · JVM 17
-- **Stack:** Kotlin 2.0 + Jetpack Compose (BOM `2024.06.00`) + Material 3 + Retrofit 2.11 + OkHttp 4.12 + DataStore Preferences 1.1.1
+- **Identificador do Pacote (`applicationId`):** `com.ricardtech.telemetry`
+- **SDK Android:** `minSdk 24` · `targetSdk 34` · `compileSdk 34` · JVM `17`
+- **Stack Tecnológica:** Kotlin `2.0.0` · Jetpack Compose BOM `2024.06.00` · Material 3 · Navigation Compose `2.7.7` · Lifecycle/ViewModel `2.8.2` · Coroutines `1.8.1` · Retrofit `2.11.0` · OkHttp `4.12.0` · Gson `2.11.0` · DataStore Preferences `1.1.1`
+- **Métricas Atuais de Código-Fonte:** **4.545 linhas** de código em **27 arquivos-fonte** (`17` `.kt` com **4.330 linhas** · `3` `.kts` com **133 linhas** · `7` `.xml` com **82 linhas**).
 
 ---
 
-## 2. Identidade Visual e Design System
-- **Nome Oficial:** `Ricard Tech — Telemetria e Análise` (`strings.xml`).
-- **Ícone e Logo (`ic_launcher_foreground.xml`, `ic_launcher_background.xml`, `RicardBrandLogoBadge`, `logo_ricard_telemetry.png`):**
-  - Idêntica à logo web do Aptabase (`BrandLogo.vue`): quadrado arredondado com gradiente azul (`#2563EB` → `#60A5FA`), traço de pulso de telemetria branco e ponto indicador no canto superior direito.
-- **Paleta de Cores (`ui/theme/Theme.kt` — Appwrite Blue):**
-  - **Modo Escuro (padrão):** Fundo `#07090F`, Superfície `#0E121B`, Card `#141925`, Borda `#1E2430`, Primário Azul `#3B82F6`, Secundário `#60A5FA`, Sucesso `#2EB872`, Alerta `#F59E0B`, Erro `#DC2626`.
-  - **Modo Claro:** Fundo `#FCFCFD`, Superfície/Card `#FFFFFF`, Card variante `#F3F4F8`, Borda `#E2E6EE`, Primário Azul `#2563EB`.
+## 2. Identidade Visual, Idioma e Design System
+- **Idioma 100% Português do Brasil (`pt-BR`):** Todos os menus, títulos, abas, botões, campos de formulário, rótulos de gráficos, mensagens de erro e diálogos utilizam exclusivamente Português do Brasil.
+- **Nome Oficial (`app/src/main/res/values/strings.xml`):** `Ricard Tech — Telemetria e Análise`.
+- **Ícone e Logo (`ic_launcher_background.xml`, `ic_launcher_foreground.xml`, `RicardBrandLogoBadge`, `logo_ricard_telemetry.png`):**
+  - Reproduz fielmente a marca do painel web (`BrandLogo.vue`): quadrado arredondado com gradiente linear azul (`#2563EB` → `#60A5FA`), traço de pulso branco (`M10 26h6l4-11 5 16 4-9 3 4h6`) e ponto indicador branco no canto superior direito.
+  - Exportado também como arquivo raster local `logo_ricard_telemetry.png` (`512×512`, `26 KB`) para publicação na Loja de Aplicativos (`loja.ricardtv.top`).
+- **Paleta de Cores (`ui/theme/Theme.kt` — Tema Azul Appwrite):**
+  - **Modo Escuro (padrão):** Fundo `BgDark` (`#07090F`), Superfície `SurfaceDark` (`#0E121B`), Card `CardDark` (`#141925`), Borda `BorderDark` (`#1E2430`), Primário `PrimaryBlue` (`#3B82F6`), Secundário `PrimaryBlueLight` (`#60A5FA`), Sucesso `SuccessGreen` (`#2EB872`), Alerta `WarningAmber` (`#F59E0B`), Erro `DangerRed` (`#DC2626`).
+  - **Modo Claro:** Fundo `#FCFCFD`, Superfície/Card `#FFFFFF`, Card variante `#F3F4F8`, Borda `#E2E6EE`, Primário `PrimaryBlueDeep` (`#2563EB`), Erro `#E53E3E`.
 
 ---
 
-## 3. Arquitetura de Módulos e Camadas
+## 3. Arquitetura Completa por Pacotes, Classes e Métodos
 
-### 3.1 Camada de Rede e Persistência (`data/`)
-- **`data/api/AptabaseApi.kt`**: Interface Retrofit mapeando integralmente os contratos REST do backend Rust do Aptabase:
-  - Autenticação: `POST /api/_auth/login`, `GET /api/_auth/me`, `POST /api/_auth/signout`, `GET /api/version`.
-  - Aplicações & Equipe: `GET/POST /api/_apps`, `PUT/DELETE /api/_apps/{appId}`, `GET/PUT/DELETE /api/_apps/{appId}/shares`.
-  - Estatísticas & Telemetria: `/api/_stats/metrics`, `/api/_stats/periodic`, `/api/_stats/bandwidth`, `/api/_stats/live-sessions`, `/api/_stats/activity-sessions`, `/api/_stats/historical-sessions`, `/api/_stats/live-session-details`, `/api/_stats/top-countries`, `/api/_stats/top-operatingsystems`, `/api/_stats/top-appversions`, `/api/_stats/top-events`, `/api/_stats/top-devices-detailed`, `/api/_stats/engagement`.
-  - Erros, Alertas, Monitores e Exportação: `/api/v0/apps/{appId}/errors`, `/api/v0/apps/{appId}/errors/{errorId}`, `/api/apps/{appId}/alerts`, `/api/monitors`, `/api/apps/{appId}/export/s3`, `/api/apps/{appId}/export/s3/sync`.
-- **`data/api/RetrofitClient.kt`**: Cliente OkHttp singleton com `SessionCookieJar`, timeouts explícitos (`15s` connect / `25s` read / `15s` write) e cache seguro de instância por `baseUrl`.
-- **`data/prefs/SessionCookieJar.kt`**: `CookieJar` persistente em `SharedPreferences` garantindo continuidade da sessão `HttpOnly` após reiniciar o aplicativo.
-- **`data/prefs/PrefsManager.kt`**: Persistência assíncrona via Jetpack DataStore (`baseUrl`, `selectedAppId`, `darkMode`).
-- **`data/updater/AppUpdateChecker.kt`**: Consulta oficial OTA à **Loja de APK** (`https://loja.ricardtv.top/app/version?package=com.ricardtech.telemetry`), comparando `versionCode` e `versionName` semântico.
+### 3.1 Modelos de Dados (`data/model/TelemetryModels.kt`)
+Define todos os DTOs serializados via Gson em paridade com o backend Rust do Aptabase:
+- **Autenticação & Versão:** `LoginRequest(email, password)`, `UserAccount(id, name, email)`, `VersionResponse(version)`.
+- **Aplicações & Equipe:** `AppItem(id, name, iconPath, appKey, category, hasOwnership, hasEvents, lockReason)`, `CreateAppRequest`, `UpdateAppRequest`, `AppShareDto(email, createdAt)`.
+- **Métricas & Séries Temporais:** `KeyMetricsResponse(current, previous)`, `KeyMetricsBucket(dailyUsers, sessions, events)`, `PeriodicPoint(period, sessions, events)`, `BandwidthPoint(inboundBytes, outboundBytes, requestsCount)`, `AppUsageSummary(id, name, category, events, sessions, dailyUsers, liveCount, bandwidthBytes)`.
+- **Rankings & Engajamento:** `TopNItem(name, value)` (alinhado ao retorno real `/api/_stats/top-*`), `DeviceDetailedItem(deviceModel, osName, osVersion, count)`, `EngagementStats(avgSessionDuration, avgEventsPerSession, viewsPerVisit, bounceRate)`, `PropItem(stringKey, stringValue, events)`.
+- **Sessões & Atividade:** `SessionItem(id, startedAt, duration, eventsCount, appVersion, countryCode, regionName, osName, osVersion, deviceModel, clientIp, dnsHost, userName)`, `PaginatedActivities(items, total, page, pageSize, totalPages)`, `SessionDetails(..., eventsName, eventsTimestamp, eventsStringProps)`.
+- **Erros:** `ErrorItem(errorId, timestamp, errorType, errorMessage, stackTrace, platform, osName, osVersion, appVersion, sdkVersion, sessionId, severity, kind)`.
+- **Monitores, Bancos e Alertas:** `MonitorItem(id, name, kind, target, threshold, intervalSeconds, enabled, lastStatus, lastCheckedAt, lastError)`, `CreateMonitorRequest`, `MonitorHistoryItem(id, checkedAt, status, detail)`, `DbHealthItem(name, engine, endpoint, status, latencyMs)`, `AlertRule`, `AppAlertsConfig`.
+- **Exportação S3/RustFS:** `S3ExportConfig(s3Endpoint, s3Bucket, s3Region, s3AccessKey, s3SecretKey, enabled, lastExportedAt)`.
 
-### 3.2 Estado e Regras de Negócio (`viewmodel/TelemetryViewModel.kt`)
-- Coordena chamadas paralelas (`coroutineScope` + `async`) para consolidar métricas globais (`Todos os Aplicativos`) ou do app selecionado nos períodos `24h`, `7d` e `30d`.
-- Garante que nenhuma seção específica de app (`Configurações`, `Painel`, `Ao Vivo`, `Funis`, `Exportar`, `Instruções`) seja aberta em um app aleatório quando `selectedAppId` estiver vazio — solicitando explicitamente a escolha do app via `AppSelectorBottomSheet`.
+### 3.2 Camada de Rede, Cookies e Preferências (`data/api/` e `data/prefs/`)
+- **`AptabaseApi.kt`**:
+  - Autenticação: `getVersion()`, `login()`, `getMe()`, `signout()`.
+  - Apps & Equipe: `listApps()`, `createApp()`, `updateApp()`, `deleteApp()`, `listShares()`, `addShare()`, `removeShare()`.
+  - Estatísticas: `getMetrics()`, `getPeriodic()`, `getBandwidth()`, `getLiveSessions()`, `getActivitySessions()`, `getHistoricalSessions()`, `getSessionDetails()`, `getTopCountries()`, `getTopOs()`, `getTopAppVersions()`, `getTopEvents()`, `getTopDevicesDetailed()`, `getEngagement()`, `getTrafficSources()`, `getTopProps()`.
+  - Erros, Exportação, Monitores e Alertas: `getAppErrors()`, `getAppErrorById()`, `getAlerts()`, `testTelegramAlert()`, `testWhatsgoAlert()`, `getS3Export()`, `saveS3Export()`, `syncS3Export()`, `listMonitors()`, `createMonitor()`, `deleteMonitor()`, `getMonitorHistory()`, `getDatabasesHealth()`.
+- **`RetrofitClient.kt`**: Instância OkHttp com `SessionCookieJar`, timeouts explícitos (`15s` connect, `25s` read, `15s` write) e recriação thread-safe quando o usuário altera `baseUrl`.
+- **`SessionCookieJar.kt`**: Armazena cookies `HttpOnly` em `SharedPreferences` (`aptabase_cookies`) por host, mantendo a sessão autenticada entre reinicializações.
+- **`PrefsManager.kt`**: Persistência reativa via Jetpack DataStore (`base_url` padrão `https://telemetry.ricardtech.top/`, `selected_app_id`, `dark_mode`).
 
-### 3.3 Interface Jetpack Compose (`ui/`)
-- **Barra Superior (`TopAppBar`)**: Seletor global de aplicativo sempre acessível + botão de atualização.
-- **Barra Inferior (`NavigationBar` — 4 abas):**
-  1. **Início (`OverviewScreen.kt`)**: Filtro `24h`/`7d`/`30d`, 4 cards de KPI (`Banda Total`, `Eventos`, `Usuários Diários`, `Sessões + Ao Vivo`), gráfico nativo `Canvas` (`ActivityLineChart`) e cards clicáveis de **Consumo por aplicativo**.
-  2. **Atividade (`ActivityScreen.kt`)**: Cards responsivos (sem scroll horizontal) com usuário, bandeira/região, dispositivo/SO, badge de versão do app, IP, eventos/duração e paginação; ao tocar abre `SessionTimelineBottomSheet`.
-  3. **Erros (`ErrorsScreen.kt`)**: Filtros por severidade (`Todos`, `Fatal / Crítico`, `Erro`, `Aviso`) e cards clicáveis que abrem o `ErrorDetailBottomSheet` com mensagem completa, stack trace, botões de **Copiar** e atalho **Ver Sessão na Linha do Tempo**.
-  4. **Mais (`MoreAndSubScreens.kt`)**: Hub organizado em cards com 100% das seções do console web: **Análise**, **Uso**, **Monitores**, **Painel**, **Ao Vivo**, **Usuários e Sessões**, **Funis de Conversão**, **Exportar** (CSV direto + S3/RustFS), **Instruções (SDK)** e **Configurações** (Geral/App Key, Compartilhamento, **Verificar Atualizações via Loja de APK**, Tema e Zona de Perigo).
+### 3.3 Atualização Automática OTA via Loja de Aplicativos (`data/updater/`)
+- **`AppUpdateChecker.kt`**:
+  - Consulta `GET https://loja.ricardtv.top/app/version?package=com.ricardtech.telemetry` (timeout `10s`).
+  - Compara `versionCode` remoto vs local (`PackageInfo.longVersionCode`) e, em fallback, compara `versionName` semanticamente (`isNewer`).
+- **`UpdateDialog.kt` (`UpdateAvailableDialog`)**:
+  - Exibido automaticamente na inicialização do `MainActivity` (`LaunchedEffect(Unit) { vm.checkForUpdates(manual = false) }`) sempre que houver versão mais nova na Loja, ou sob demanda em **Configurações → Verificar Atualizações (Loja Oficial)**.
+  - Exibe versão instalada, nova versão, descrição da atualização e botão **Baixar atualização**, que abre diretamente o link `downloadUrl.ifBlank { updateUrl }` (ex.: `https://loja.ricardtv.top/go/telemetry`) no navegador/instalador para download direto do novo APK.
+
+### 3.4 Gerenciamento de Estado (`viewmodel/TelemetryViewModel.kt`)
+- **`TelemetryUiState`**: Estado imutável consolidando sessão, lista de aplicativos, `selectedAppId` (`""` = Todos os Aplicativos), período (`H24`, `D7`, `D30`), métricas globais/por app, séries temporais, atividade paginada, linha do tempo, erros, fontes de tráfego, propriedades, monitores, saúde dos bancos, histórico de monitor, compartilhamentos, S3/RustFS e `availableUpdate`.
+- **Execução Concorrente:** `loadOverviewInternal()` e `loadAnalyticsInternal()` usam `coroutineScope` + `async`/`awaitAll` para carregar todos os endpoints em paralelo sem travar a UI.
+- **Ações de Mutação:** `createApp`, `renameApp`, `deleteApp`, `addShare`, `removeShare`, `saveS3Export`, `syncS3Export`, `createMonitor`, `deleteMonitor`, `loadMonitorHistory`, `testTelegramAlert`, `testWhatsgoAlert`, `checkForUpdates`.
+
+### 3.5 Telas e Navegação Jetpack Compose (`MainActivity.kt` e `ui/`)
+- **`MainActivity.kt` (`TelemetryMainShell`)**:
+  - **`TopAppBar` fixa**: Seletor global de aplicativo sempre acessível no topo (`Todos os Aplicativos` ou aplicativo selecionado) + indicador de atualização/botão Atualizar.
+  - **Regra anti-salto silencioso**: Ao abrir seções específicas de aplicativo (`Painel`, `Ao Vivo`, `Usuários & Sessões`, `Funis`, `Exportar`, `Instruções`, `Configurações`) estando em `Todos os Aplicativos`, o app abre o `AppSelectorBottomSheet` pedindo para escolher explicitamente o aplicativo em vez de redirecionar silenciosamente para o primeiro app da lista.
+  - **`NavigationBar` inferior (4 abas):**
+    1. **`Início` (`OverviewScreen.kt`)**: Filtros `24h` / `7d` / `30d`, 4 cards de KPI (`Banda Total (API)`, `Eventos`, `Usuários Diários`, `Sessões` + `ao vivo agora`), gráfico nativo `Canvas` (`ActivityLineChart` com alternância Eventos/Sessões), cards clicáveis de **Consumo por aplicativo** e card de **Principais Países**.
+    2. **`Atividade` (`ActivityScreen.kt`)**: Cards responsivos (sem tabelas horizontais) com iniciais, usuário/ID, bandeira + região, dispositivo + SO, badge da versão do app, IP, total de eventos, duração e data/hora formatada (`dd/MM/yyyy HH:mm:ss`) + paginação; tocar abre `SessionTimelineBottomSheet`.
+    3. **`Erros` (`ErrorsScreen.kt`)**: Filtros por severidade (`Todos`, `Fatal / Crítico`, `Erro`, `Aviso`) e cards clicáveis que abrem `ErrorDetailBottomSheet` com **Mensagem Completa** (botão Copiar), **Rastreamento de Pilha** (scroll horizontal + Copiar), biblioteca, SO/versão e botão **Ver Sessão na Linha do Tempo**.
+    4. **`Mais` (`MoreAndSubScreens.kt`)**: Grade em cards agrupados com 100% das seções do console web:
+       - **Observabilidade:** `Análise` (`AnalyticsSubContent`), `Uso` (`UsageSubContent`), `Monitores` (`MonitorsSubContent` com cards de resumo, saúde dos bancos de dados, criação/exclusão e histórico), `Painel` (`DashboardSubContent` com Eventos/Visita, Taxa de Rejeição, Fontes de Tráfego e Principais Propriedades).
+       - **Aplicativo:** `Ao Vivo` (`LiveSubContent`), `Usuários & Sessões` (`SessionsSubContent`), `Funis de Conversão` (`FunnelsSubContent` interativo por etapas), `Exportar` (`ExportSubContent` CSV + RustFS/S3), `Instruções` (`InstructionsSubContent` com trechos Web e Kotlin copiáveis) e `Configurações` (`SettingsSubContent` com Geral/Chave, Alertas com teste Telegram/WhatsApp, Compartilhamento, Verificar Atualizações, Tema, Sair e Zona de Perigo).
 
 ---
 
-## 4. Toolchain, Build e Assinatura
-- **Compilação Remota (`build_remote.sh`)**: Sincroniza o código para `srv01br` via `rsync` e executa `./gradlew clean assembleRelease --no-daemon --parallel --max-workers=8` dentro do container `ghcr.io/cirruslabs/android-sdk:34`.
-- **Release (`app/build.gradle.kts`)**: `isMinifyEnabled = true`, `isShrinkResources = true` (R8 + ProGuard preservando modelos Gson em `com.ricardtech.telemetry.data.model.**`), assinado com `ricardtech_1000anos.keystore` (v1 + v2).
-- **Governança de Artefatos**: Arquivos `.apk` e `.keystore` são ignorados no `.gitignore`; o APK assinado é publicado exclusivamente como asset de Release via `ricard-release.sh`.
+## 4. Toolchain, Build, Assinatura e Publicação
+- **Build Remoto (`build_remote.sh`):** Sincroniza o código para `srv01br` (`/root/builds/ricard_telemetry_native`) via `rsync` e executa `./gradlew clean assembleRelease --no-daemon --parallel --max-workers=8` no container `ghcr.io/cirruslabs/android-sdk:34`.
+- **Otimização & Assinatura (`app/build.gradle.kts`, `app/proguard-rules.pro`):** `isMinifyEnabled = true`, `isShrinkResources = true` (R8 ativo preservando `com.ricardtech.telemetry.data.model.**`), assinado com `ricardtech_1000anos.keystore` (v1 + v2).
+- **Versionamento e Triplo-Push (`ricard-release.sh`):** Arquivos `.apk` e `.keystore` são ignorados no `.gitignore`; commits e tags são enviados simultaneamente para GitHub (`ricardtech/ricard-telemetry-native`), Forgejo (`RicardTech/ricard-telemetry-native`) e GitLab (`ricard-tech/ricard-telemetry-native`), anexando o APK assinado como asset de Release.
