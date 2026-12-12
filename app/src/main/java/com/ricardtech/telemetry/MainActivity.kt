@@ -224,6 +224,7 @@ private fun TelemetryMainShell(vm: TelemetryViewModel) {
                     onCreateMonitor = { n, t, i -> vm.createMonitor(n, t, i) },
                     onDeleteMonitor = { id -> vm.deleteMonitor(id) },
                     onOpenMonitorHistory = { id -> vm.loadMonitorHistory(id) },
+                    onSaveAlerts = { id, cfg -> vm.saveAppAlertsConfig(id, cfg) },
                     onTestTelegram = { id -> vm.testTelegramAlert(id) },
                     onTestWhatsgo = { id -> vm.testWhatsgoAlert(id) },
                     onCheckUpdates = { vm.checkForUpdates(manual = true) },

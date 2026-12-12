@@ -34,6 +34,7 @@ fun OverviewScreen(
     onOpenAppAnalytics: (String) -> Unit
 ) {
     var showEventsChart by remember { mutableStateOf(true) }
+    var geoTab by remember { mutableStateOf("countries") }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -124,24 +125,26 @@ fun OverviewScreen(
                         Text(
                             text = if (showEventsChart) "Eventos no período" else "Sessões no período",
                             style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f)
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             FilterChip(
                                 selected = showEventsChart,
                                 onClick = { showEventsChart = true },
-                                label = { Text("Eventos") }
+                                label = { Text("Eventos", maxLines = 1, softWrap = false) }
                             )
                             FilterChip(
                                 selected = !showEventsChart,
                                 onClick = { showEventsChart = false },
-                                label = { Text("Sessões") }
+                                label = { Text("Sessões", maxLines = 1, softWrap = false) }
                             )
                         }
                     }
                     ActivityLineChart(
                         points = state.periodicSeries,
-                        showEvents = showEventsChart
+                        showEvents = showEventsChart,
+                        is24h = state.period == PeriodFilter.H24
                     )
                 }
             }
@@ -235,25 +238,51 @@ fun OverviewScreen(
             }
         }
 
-        if (state.topCountries.isNotEmpty()) {
+        if (state.topCountries.isNotEmpty() || state.topRegions.isNotEmpty()) {
             item {
-                Text(
-                    text = "Principais Países",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (geoTab == "countries") "Principais Países" else "Principais Regiões",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(
+                            selected = geoTab == "countries",
+                            onClick = { geoTab = "countries" },
+                            label = { Text("Países", maxLines = 1, softWrap = false) }
+                        )
+                        FilterChip(
+                            selected = geoTab == "regions",
+                            onClick = { geoTab = "regions" },
+                            label = { Text("Regiões", maxLines = 1, softWrap = false) }
+                        )
+                    }
+                }
             }
             item {
+                val geoRows = if (geoTab == "countries") state.topCountries else state.topRegions
                 Card(
                     shape = RoundedCornerShape(14.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                 ) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        state.topCountries.take(6).forEach { c ->
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("${com.ricardtech.telemetry.ui.components.countryFlagEmoji(c.name)} ${c.name}", style = MaterialTheme.typography.bodySmall)
-                                Text("${c.value.toLong()}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = PrimaryBlue)
+                        if (geoRows.isEmpty()) {
+                            Text("Sem dados no período.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        } else {
+                            geoRows.take(6).forEach { c ->
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    val label = if (geoTab == "countries") {
+                                        "${com.ricardtech.telemetry.ui.components.countryFlagEmoji(c.name)} ${c.name}"
+                                    } else c.name
+                                    Text(label, style = MaterialTheme.typography.bodySmall)
+                                    Text("${c.value.toLong()}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = PrimaryBlue)
+                                }
                             }
                         }
                     }

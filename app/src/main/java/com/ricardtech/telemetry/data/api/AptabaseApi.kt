@@ -78,6 +78,13 @@ interface AptabaseApi {
         @Query("dateTo") dateTo: String
     ): List<TopNItem>
 
+    @GET("api/_stats/top-regions")
+    suspend fun getTopRegions(
+        @Query("appId") appId: String,
+        @Query("dateFrom") dateFrom: String,
+        @Query("dateTo") dateTo: String
+    ): List<TopNItem>
+
     @GET("api/_stats/top-operatingsystems")
     suspend fun getTopOs(
         @Query("appId") appId: String,
@@ -171,6 +178,12 @@ interface AptabaseApi {
 
     @GET("api/monitors/databases")
     suspend fun getDatabasesHealth(): List<DbHealthItem>
+
+    @GET("api/apps/{appId}/alerts")
+    suspend fun getAppAlertsConfig(@Path("appId") appId: String): AppAlertsConfig
+
+    @PUT("api/apps/{appId}/alerts")
+    suspend fun saveAppAlertsConfig(@Path("appId") appId: String, @Body body: AppAlertsConfig): Response<Unit>
 
     @POST("api/apps/{appId}/alerts/test-telegram")
     suspend fun testTelegramAlert(@Path("appId") appId: String): Response<Unit>

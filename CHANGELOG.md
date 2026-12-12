@@ -6,6 +6,24 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.
 
 ---
 
+## [1.3.0] - 11/12/2026
+
+### Adicionado
+- **Gráfico Interativo com Horário Local (`TelemetryCharts.kt`, `FormatUtils.kt`, `OverviewScreen.kt`)**: Eixo X formatado para horário local (`HH:mm` / `dd/MM`), eixo Y com escalas, pontos visíveis na curva e tooltip interativo ao tocar no gráfico, além de correção de quebra de texto no botão `Sessões`.
+- **Alternância Países / Regiões em Início (`OverviewScreen.kt`, `AptabaseApi.kt`)**: Adicionado seletor `Países | Regiões` consumindo `/api/_stats/top-regions`.
+- **Painel Completo com Mídia e Esportes (`SportsClassifier.kt`, `MoreAndSubScreens.kt`)**: Portado `sports-classifier.ts` para Kotlin com abas **Principais Séries**, **Principais Filmes**, **Principais Canais**, **Campeonatos**, **Partidas**, **Vôlei** e **Canais de Jogos**.
+- **Formulário Completo de Alertas (`MoreAndSubScreens.kt`, `TelemetryViewModel.kt`)**: Configuração e salvamento (`PUT /api/apps/{appId}/alerts`) de Telegram e WhatsApp (WhatsGo) em Configurações.
+- **Instruções Multi-Plataforma (`MoreAndSubScreens.kt`)**: Seletor com código completo para Site Web (JS), Android (Kotlin), Node/Bun, Python e cURL.
+
+### Corrigido
+- **Linha do Tempo da Sessão em Chips Traduzidos (`ActivityScreen.kt`, `FormatUtils.kt`)**: Substituído o JSON cru por chips/etiquetas organizados com tradução de chaves técnicas (`install_id` → `ID de Instalação`, etc.).
+- **Dispositivos Detalhados (`TelemetryModels.kt`, `MoreAndSubScreens.kt`)**: Alinhado `DeviceDetailedItem` ao contrato real (`name`, `devices`, `sessions`, `events`), corrigindo a exibição de `Desconhecido · 0`.
+- **Usuários e Sessões (`MoreAndSubScreens.kt`)**: Corrigida a listagem para consumir `/api/_stats/activity-sessions` (`state.activities`) com filtro por Sistema Operacional.
+- **Monitores (`MoreAndSubScreens.kt`)**: Corrigido alinhamento dos 3 cards de resumo e adicionados cabeçalhos separando Resumo, Saúde dos Bancos de Dados e Monitores.
+
+### 📊 Métricas de Código
+- **Total**: **5.080 linhas** de código em **28 arquivos-fonte** (`18` `.kt` · `3` `.kts` · `7` `.xml`).
+
 ## [1.2.2] - 11/12/2026
 
 ### Corrigido

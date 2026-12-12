@@ -128,10 +128,10 @@ data class AppAlertsConfig(
 )
 
 data class DeviceDetailedItem(
-    val deviceModel: String = "",
-    val osName: String = "",
-    val osVersion: String = "",
-    val count: Long = 0L
+    val name: String = "",
+    val devices: Long = 0L,
+    val sessions: Long = 0L,
+    val events: Long = 0L
 )
 
 data class EngagementStats(

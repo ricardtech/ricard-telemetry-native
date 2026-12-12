@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -23,9 +24,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import com.ricardtech.telemetry.data.model.AppItem
 import com.ricardtech.telemetry.data.model.PeriodicPoint
 import com.ricardtech.telemetry.ui.theme.PrimaryBlue
@@ -78,12 +81,14 @@ fun KpiCard(
 fun ActivityLineChart(
     points: List<PeriodicPoint>,
     showEvents: Boolean,
+    is24h: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val lineColor = if (showEvents) PrimaryBlue else Color(0xFF10B981)
     val values = points.map { if (showEvents) it.events.toFloat() else it.sessions.toFloat() }
     val maxVal = (values.maxOrNull() ?: 1f).coerceAtLeast(1f)
     val gridColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+    var selectedIdx by remember(points, showEvents) { mutableStateOf<Int?>(null) }
 
     if (points.isEmpty() || values.all { it == 0f }) {
         Box(
@@ -101,70 +106,125 @@ fun ActivityLineChart(
         return
     }
 
-    Column(modifier = modifier.fillMaxWidth()) {
-        Canvas(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(160.dp)
-                .padding(vertical = 8.dp)
-        ) {
-            val w = size.width
-            val h = size.height
-            val stepX = if (values.size > 1) w / (values.size - 1) else w
-
-            // Linhas guia horizontais
-            for (i in 0..3) {
-                val y = h * (i / 3f)
-                drawLine(gridColor, Offset(0f, y), Offset(w, y), strokeWidth = 1.dp.toPx())
-            }
-
-            val linePath = Path()
-            val fillPath = Path()
-            values.forEachIndexed { idx, v ->
-                val x = idx * stepX
-                val y = h - (v / maxVal) * (h - 12f) - 6f
-                if (idx == 0) {
-                    linePath.moveTo(x, y)
-                    fillPath.moveTo(x, h)
-                    fillPath.lineTo(x, y)
-                } else {
-                    linePath.lineTo(x, y)
-                    fillPath.lineTo(x, y)
-                }
-                if (idx == values.lastIndex) {
-                    fillPath.lineTo(x, h)
-                    fillPath.close()
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        selectedIdx?.let { idx ->
+            val pt = points.getOrNull(idx)
+            if (pt != null) {
+                val valNum = if (showEvents) pt.events else pt.sessions
+                val labelType = if (showEvents) "eventos" else "sessões"
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = lineColor.copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, lineColor.copy(alpha = 0.45f))
+                ) {
+                    Text(
+                        text = "${formatChartTimeBr(pt.period, is24h)} — $valNum $labelType",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = lineColor,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
                 }
             }
-
-            drawPath(
-                path = fillPath,
-                brush = Brush.verticalGradient(
-                    colors = listOf(lineColor.copy(alpha = 0.28f), Color.Transparent)
-                )
-            )
-            drawPath(
-                path = linePath,
-                color = lineColor,
-                style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
-            )
         }
+
         Row(
             modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(
+                modifier = Modifier.height(160.dp).padding(end = 6.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("${maxVal.toLong()}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("${(maxVal / 2f).toLong()}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("0", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+
+            Canvas(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(160.dp)
+                    .padding(vertical = 8.dp)
+                    .pointerInput(points) {
+                        detectTapGestures { offset ->
+                            if (values.size > 1) {
+                                val stepX = size.width.toFloat() / (values.size - 1)
+                                val idx = (offset.x / stepX).roundToInt().coerceIn(0, values.lastIndex)
+                                selectedIdx = idx
+                            } else if (values.size == 1) {
+                                selectedIdx = 0
+                            }
+                        }
+                    }
+            ) {
+                val w = size.width
+                val h = size.height
+                val stepX = if (values.size > 1) w / (values.size - 1) else w
+
+                for (i in 0..2) {
+                    val y = h * (i / 2f)
+                    drawLine(gridColor, Offset(0f, y), Offset(w, y), strokeWidth = 1.dp.toPx())
+                }
+
+                val linePath = Path()
+                val fillPath = Path()
+                val coords = mutableListOf<Offset>()
+                values.forEachIndexed { idx, v ->
+                    val x = idx * stepX
+                    val y = h - (v / maxVal) * (h - 12f) - 6f
+                    coords.add(Offset(x, y))
+                    if (idx == 0) {
+                        linePath.moveTo(x, y)
+                        fillPath.moveTo(x, h)
+                        fillPath.lineTo(x, y)
+                    } else {
+                        linePath.lineTo(x, y)
+                        fillPath.lineTo(x, y)
+                    }
+                    if (idx == values.lastIndex) {
+                        fillPath.lineTo(x, h)
+                        fillPath.close()
+                    }
+                }
+
+                drawPath(
+                    path = fillPath,
+                    brush = Brush.verticalGradient(
+                        colors = listOf(lineColor.copy(alpha = 0.28f), Color.Transparent)
+                    )
+                )
+                drawPath(
+                    path = linePath,
+                    color = lineColor,
+                    style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
+                )
+                coords.forEachIndexed { idx, pt ->
+                    val isSel = selectedIdx == idx
+                    drawCircle(
+                        color = if (isSel) Color.White else lineColor,
+                        radius = if (isSel) 5.dp.toPx() else 3.dp.toPx(),
+                        center = pt
+                    )
+                }
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 24.dp),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = points.first().period.takeLast(8),
+                text = formatChartTimeBr(points.first().period, is24h),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                text = "Pico: ${maxVal.toLong()}",
+                text = "Toque no gráfico para detalhes",
                 style = MaterialTheme.typography.labelSmall,
-                color = lineColor
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                text = points.last().period.takeLast(8),
+                text = formatChartTimeBr(points.last().period, is24h),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

@@ -3,11 +3,11 @@
 ## 1. Visão Geral, Propósito e Métricas do Projeto
 O **Ricard Tech — Telemetria e Análise** (`com.ricardtech.telemetry`) é o aplicativo Android nativo oficial para observabilidade, telemetria, análise de tráfego, monitoramento de disponibilidade, acompanhamento de erros e administração de aplicações conectadas ao servidor **Aptabase** (`https://telemetry.ricardtech.top`).
 
-- **Versão Atual:** `1.2.2` (`versionCode = 10202`)
+- **Versão Atual:** `1.3.0` (`versionCode = 10300`)
 - **Identificador do Pacote (`applicationId`):** `com.ricardtech.telemetry`
 - **SDK Android:** `minSdk 24` · `targetSdk 34` · `compileSdk 34` · JVM `17`
 - **Stack Tecnológica:** Kotlin `2.0.0` · Jetpack Compose BOM `2024.09.03` · Material 3 · Navigation Compose `2.7.7` · Lifecycle/ViewModel `2.8.2` · Coroutines `1.8.1` · Retrofit `2.11.0` · OkHttp `4.12.0` · Gson `2.11.0` · DataStore Preferences `1.1.1`
-- **Métricas Atuais de Código-Fonte:** **4.548 linhas** de código em **27 arquivos-fonte** (`17` `.kt` com **4.332 linhas** · `3` `.kts` com **133 linhas** · `7` `.xml` com **83 linhas**).
+- **Métricas Atuais de Código-Fonte:** **5.080 linhas** de código em **28 arquivos-fonte** (`18` `.kt` com **4.864 linhas** · `3` `.kts` com **133 linhas** · `7` `.xml` com **83 linhas**).
 
 ---
 
@@ -30,7 +30,7 @@ Define todos os DTOs serializados via Gson em paridade com o backend Rust do Apt
 - **Autenticação & Versão:** `LoginRequest(email, password)`, `UserAccount(id, name, email)`, `VersionResponse(version)`.
 - **Aplicações & Equipe:** `AppItem(id, name, iconPath, appKey, category, hasOwnership, hasEvents, lockReason)`, `CreateAppRequest`, `UpdateAppRequest`, `AppShareDto(email, createdAt)`.
 - **Métricas & Séries Temporais:** `KeyMetricsResponse(current, previous)`, `KeyMetricsBucket(dailyUsers, sessions, events)`, `PeriodicPoint(period, sessions, events)`, `BandwidthPoint(inboundBytes, outboundBytes, requestsCount)`, `AppUsageSummary(id, name, category, events, sessions, dailyUsers, liveCount, bandwidthBytes)`.
-- **Rankings & Engajamento:** `TopNItem(name, value)` (alinhado ao retorno real `/api/_stats/top-*`), `DeviceDetailedItem(deviceModel, osName, osVersion, count)`, `EngagementStats(avgSessionDuration, avgEventsPerSession, viewsPerVisit, bounceRate)`, `PropItem(stringKey, stringValue, events)`.
+- **Rankings & Engajamento:** `TopNItem(name, value)` (alinhado ao retorno real `/api/_stats/top-*`), `DeviceDetailedItem(name, devices, sessions, events)` (alinhado a `/api/_stats/top-devices-detailed`), `EngagementStats(avgSessionDuration, avgEventsPerSession, viewsPerVisit, bounceRate)`, `PropItem(stringKey, stringValue, events)`.
 - **Sessões & Atividade:** `SessionItem(id, startedAt, duration, eventsCount, appVersion, countryCode, regionName, osName, osVersion, deviceModel, clientIp, dnsHost, userName)`, `PaginatedActivities(items, total, page, pageSize, totalPages)`, `SessionDetails(..., eventsName, eventsTimestamp, eventsStringProps)`.
 - **Erros:** `ErrorItem(errorId, timestamp, errorType, errorMessage, stackTrace, platform, osName, osVersion, appVersion, sdkVersion, sessionId, severity, kind)`.
 - **Monitores, Bancos e Alertas:** `MonitorItem(id, name, kind, target, threshold, intervalSeconds, enabled, lastStatus, lastCheckedAt, lastError)`, `CreateMonitorRequest`, `MonitorHistoryItem(id, checkedAt, status, detail)`, `DbHealthItem(name, engine, endpoint, status, latencyMs)`, `AlertRule`, `AppAlertsConfig`.

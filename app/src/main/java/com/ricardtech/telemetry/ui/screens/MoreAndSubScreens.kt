@@ -28,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ricardtech.telemetry.BuildConfig
+import com.ricardtech.telemetry.data.model.AppAlertsConfig
 import com.ricardtech.telemetry.data.model.S3ExportConfig
 import com.ricardtech.telemetry.ui.components.*
 import com.ricardtech.telemetry.ui.theme.DangerRed
@@ -65,6 +66,7 @@ fun MoreHubScreen(
     onCreateMonitor: (String, String, Long) -> Unit,
     onDeleteMonitor: (Long) -> Unit,
     onOpenMonitorHistory: (Long) -> Unit,
+    onSaveAlerts: (String, AppAlertsConfig) -> Unit,
     onTestTelegram: (String) -> Unit,
     onTestWhatsgo: (String) -> Unit,
     onCheckUpdates: () -> Unit,
@@ -117,6 +119,7 @@ fun MoreHubScreen(
                 },
                 onAddShare = onAddShare,
                 onRemoveShare = onRemoveShare,
+                onSaveAlerts = onSaveAlerts,
                 onTestTelegram = onTestTelegram,
                 onTestWhatsgo = onTestWhatsgo,
                 onCheckUpdates = onCheckUpdates,
@@ -373,7 +376,9 @@ private fun AnalyticsSubContent(state: TelemetryUiState) {
         item {
             TopListCard(
                 "Dispositivos Detalhados",
-                state.topDevices.map { "${it.deviceModel.ifBlank { "Desconhecido" }} · ${it.osName} ${it.osVersion}" to it.count }
+                state.topDevices.map {
+                    "${it.name.ifBlank { "Desconhecido" }} (${it.devices} apar. · ${it.sessions} sessões)" to it.events
+                }
             )
         }
     }
@@ -555,15 +560,72 @@ private fun ExportSubContent(
 private fun InstructionsSubContent(state: TelemetryUiState) {
     val app = state.selectedApp ?: return
     val clipboard = LocalClipboardManager.current
-    val webSnippet = """<script>
-fetch('${state.baseUrl}api/v0/event', {
-  method: 'POST',
-  headers: { 'Content-Type': 'application/json', 'App-Key': '${app.appKey}' },
-  body: JSON.stringify({ eventName: 'page_view', systemProps: { osName: 'Web', sdkVersion: 'aptabase-web@ricardtech' }, props: {} })
-});
+    val host = state.baseUrl.trimEnd('/')
+    var platform by remember { mutableStateOf("web") }
+
+    val snippet = when (platform) {
+        "web" -> """<!-- Telemetria Web (Cole antes de </body>) -->
+<script>
+(function () {
+  var CHAVE = '${app.appKey}';
+  var HOST = '$host';
+  var sid = sessionStorage.getItem('aptabase_sid') || (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()));
+  sessionStorage.setItem('aptabase_sid', sid);
+  function enviar(nome, props, keep) {
+    fetch(HOST + '/api/v0/event', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'App-Key': CHAVE },
+      keepalive: !!keep,
+      body: JSON.stringify({
+        timestamp: new Date().toISOString(),
+        sessionId: sid,
+        eventName: nome,
+        systemProps: { osName: 'Web', sdkVersion: 'aptabase-web@ricardtech' },
+        props: props || {}
+      })
+    }).catch(function () {});
+  }
+  enviar('page_view', { 'Página': location.pathname, 'Hostname': location.hostname });
+  window.aptabaseTrack = function (n, p) { enviar(n, p, false); };
+})();
 </script>"""
-    val kotlinSnippet = """AptabaseTracker.init(context, appKey = "${app.appKey}", host = "${state.baseUrl.trimEnd('/')}")
-AptabaseTracker.trackEvent("app_open")"""
+        "android" -> """// Android (Kotlin) — Inicialização e Evento
+AptabaseTracker.init(
+    context = applicationContext,
+    appKey = "${app.appKey}",
+    host = "$host"
+)
+AptabaseTracker.trackEvent("app_open", mapOf("Usuário" to "AlaxRicard"))"""
+        "node" -> """// Node.js / Bun
+await fetch("$host/api/v0/event", {
+  method: "POST",
+  headers: { "Content-Type": "application/json", "App-Key": "${app.appKey}" },
+  body: JSON.stringify({
+    timestamp: new Date().toISOString(),
+    sessionId: crypto.randomUUID(),
+    eventName: "api_request",
+    systemProps: { osName: "Linux", sdkVersion: "aptabase-bun@1.0" },
+    props: { rota: "/health" }
+  })
+});"""
+        "python" -> """# Python (requests)
+import requests, uuid, datetime
+requests.post(
+    "$host/api/v0/event",
+    headers={"App-Key": "${app.appKey}"},
+    json={
+        "timestamp": datetime.datetime.utcnow().isoformat() + "Z",
+        "sessionId": str(uuid.uuid4()),
+        "eventName": "tarefa_executada",
+        "systemProps": {"osName": "Linux", "sdkVersion": "aptabase-py@1.0"},
+        "props": {"status": "ok"}
+    }
+)"""
+        else -> """curl -X POST "$host/api/v0/event" \
+  -H "Content-Type: application/json" \
+  -H "App-Key: ${app.appKey}" \
+  -d '{"eventName":"teste_api","systemProps":{"osName":"Linux","sdkVersion":"curl@1.0"},"props":{"origem":"terminal"}}'"""
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -571,13 +633,46 @@ AptabaseTracker.trackEvent("app_open")"""
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            SnippetCard("Web (HTML / JavaScript)", webSnippet) {
-                clipboard.setText(AnnotatedString(webSnippet))
+            Card(
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Chave do Aplicativo (${app.name})", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(app.appKey, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyMedium)
+                        TextButton(onClick = { clipboard.setText(AnnotatedString(app.appKey)) }) {
+                            Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Copiar")
+                        }
+                    }
+                }
             }
         }
+
         item {
-            SnippetCard("Android (Kotlin)", kotlinSnippet) {
-                clipboard.setText(AnnotatedString(kotlinSnippet))
+            Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(
+                    "web" to "Site Web (JS)",
+                    "android" to "Android (Kotlin)",
+                    "node" to "Node / Bun",
+                    "python" to "Python",
+                    "curl" to "cURL"
+                ).forEach { (id, label) ->
+                    FilterChip(
+                        selected = platform == id,
+                        onClick = { platform = id },
+                        label = { Text(label, maxLines = 1, softWrap = false) }
+                    )
+                }
+            }
+        }
+
+        item {
+            SnippetCard("Código de Integração", snippet) {
+                clipboard.setText(AnnotatedString(snippet))
             }
         }
     }
@@ -669,18 +764,35 @@ private fun LiveSubContent(state: TelemetryUiState, onOpenTimeline: (String) -> 
 
 @Composable
 private fun SessionsSubContent(state: TelemetryUiState, onOpenTimeline: (String) -> Unit) {
-    val itemsList = state.historicalSessions?.items ?: emptyList()
+    val itemsList = state.activities?.items ?: emptyList()
+    var osFilter by remember { mutableStateOf("") }
+    val osOptions = remember(itemsList) { itemsList.map { it.osName }.filter { it.isNotBlank() }.distinct() }
+    val filtered = remember(itemsList, osFilter) {
+        if (osFilter.isBlank()) itemsList else itemsList.filter { it.osName == osFilter }
+    }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        if (itemsList.isEmpty()) {
+        if (osOptions.isNotEmpty()) {
+            item {
+                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = osFilter.isBlank(), onClick = { osFilter = "" }, label = { Text("Todos os SOs") })
+                    osOptions.forEach { os ->
+                        FilterChip(selected = osFilter == os, onClick = { osFilter = os }, label = { Text(os, maxLines = 1, softWrap = false) })
+                    }
+                }
+            }
+        }
+
+        if (filtered.isEmpty()) {
             item {
                 Text("Nenhuma sessão encontrada.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else {
-            items(itemsList, key = { it.id }) { s ->
+            items(filtered, key = { it.id }) { s ->
                 Card(
                     shape = RoundedCornerShape(14.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -690,15 +802,18 @@ private fun SessionsSubContent(state: TelemetryUiState, onOpenTimeline: (String)
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(s.userName?.takeIf { it.isNotBlank() } ?: "Anônimo (${s.id.take(8)})", fontWeight = FontWeight.SemiBold)
-                            if (s.appVersion.isNotBlank()) {
-                                Text("v${s.appVersion}", style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace)
+                            if (s.appVersion.isNotBlank() && s.appVersion != "Desconhecida") {
+                                Text(if (s.appVersion.startsWith("v")) s.appVersion else "v${s.appVersion}", style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace)
                             }
                         }
                         Text(
-                            "${countryFlagEmoji(s.countryCode)} ${s.regionName} · ${s.osName} ${s.osVersion}",
+                            "${countryFlagEmoji(s.countryCode)} ${s.regionName} · ${s.deviceModel.ifBlank { s.osName }} (${s.osName} ${s.osVersion})",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        if (!s.clientIp.isNullOrBlank()) {
+                            Text("IP: ${s.clientIp}", style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                         Text(
                             "${formatIsoDateBr(s.startedAt)} · ${s.eventsCount} eventos · ${formatDuration(s.duration)}",
                             style = MaterialTheme.typography.labelSmall,
@@ -713,6 +828,11 @@ private fun SessionsSubContent(state: TelemetryUiState, onOpenTimeline: (String)
 
 @Composable
 private fun DashboardSubContent(state: TelemetryUiState) {
+    var vodTab by remember { mutableStateOf("Principais Séries") }
+    var sportsTab by remember { mutableStateOf("Campeonatos") }
+    val vodRows = remember(state.topProps, vodTab) { SportsClassifier.filterVod(state.topProps, vodTab) }
+    val sportsRows = remember(state.topProps, sportsTab) { SportsClassifier.filterSports(state.topProps, sportsTab) }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
@@ -726,6 +846,63 @@ private fun DashboardSubContent(state: TelemetryUiState) {
                 }
             }
         }
+
+        // Card de Mídia / VOD (Top Séries, Top Filmes, Top Canais)
+        item {
+            Card(
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Conteúdos Mais Assistidos", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("Principais Séries", "Principais Filmes", "Principais Canais").forEach { tab ->
+                            FilterChip(selected = vodTab == tab, onClick = { vodTab = tab }, label = { Text(tab, maxLines = 1, softWrap = false) })
+                        }
+                    }
+                    if (vodRows.isEmpty()) {
+                        Text("Nenhum conteúdo registrado para esta aba no período.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        vodRows.forEach { (label, count) ->
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(label, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(count.toString(), style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = PrimaryBlue)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Card de Esportes (Campeonatos, Partidas, Vôlei, Canais de Jogos)
+        item {
+            Card(
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Esportes e Transmissões", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("Campeonatos", "Partidas", "Vôlei", "Canais de Jogos").forEach { tab ->
+                            FilterChip(selected = sportsTab == tab, onClick = { sportsTab = tab }, label = { Text(tab, maxLines = 1, softWrap = false) })
+                        }
+                    }
+                    if (sportsRows.isEmpty()) {
+                        Text("Nenhum evento esportivo registrado para esta aba.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        sportsRows.forEach { (label, count) ->
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(label, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(count.toString(), style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = SuccessGreen)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         item { TopListCard("Fontes de Tráfego", state.trafficSources.map { it.name to it.value.toLong() }) }
         item { TopListCard("Principais Propriedades", state.topProps.map { "${it.stringKey}: ${it.stringValue}" to it.events }) }
         item { TopListCard("Principais Eventos", state.topEvents.map { it.name to it.value.toLong() }) }
@@ -751,12 +928,15 @@ private fun MonitorsSubContent(
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                KpiCard("Operacionais", okCount.toString(), accentColor = SuccessGreen, modifier = Modifier.weight(1f))
-                KpiCard("Em Falha", failCount.toString(), accentColor = DangerRed, modifier = Modifier.weight(1f))
+            Text("RESUMO DOS MONITORES", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                KpiCard("Ativos", okCount.toString(), accentColor = SuccessGreen, modifier = Modifier.weight(1f))
+                KpiCard("Falhas", failCount.toString(), accentColor = DangerRed, modifier = Modifier.weight(1f))
                 KpiCard("Total", state.monitors.size.toString(), modifier = Modifier.weight(1f))
             }
         }
@@ -771,7 +951,7 @@ private fun MonitorsSubContent(
 
         if (state.databases.isNotEmpty()) {
             item {
-                Text("SAÚDE DOS BANCOS DE DADOS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
+                Text("SAÚDE DOS BANCOS DE DADOS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
             }
             items(state.databases, key = { "db_${it.name}" }) { db ->
                 Card(
@@ -792,6 +972,10 @@ private fun MonitorsSubContent(
                     }
                 }
             }
+        }
+
+        item {
+            Text("MONITORES DE DISPONIBILIDADE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
         }
 
         if (state.monitors.isEmpty() && state.alerts.isEmpty()) {
@@ -823,25 +1007,6 @@ private fun MonitorsSubContent(
                         IconButton(onClick = { onDeleteMonitor(mon.id) }) {
                             Icon(Icons.Default.Delete, contentDescription = "Excluir", tint = DangerRed)
                         }
-                    }
-                }
-            }
-            items(state.alerts, key = { "a_${it.id}" }) { rule ->
-                Card(
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text(rule.name, fontWeight = FontWeight.SemiBold)
-                            Text("${rule.metric} >= ${rule.threshold}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Text(if (rule.enabled) "Ativo" else "Pausado", color = if (rule.enabled) SuccessGreen else MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -902,6 +1067,7 @@ private fun SettingsSubContent(
     onDeleteApp: (String) -> Unit,
     onAddShare: (String, String) -> Unit,
     onRemoveShare: (String, String) -> Unit,
+    onSaveAlerts: (String, AppAlertsConfig) -> Unit,
     onTestTelegram: (String) -> Unit,
     onTestWhatsgo: (String) -> Unit,
     onCheckUpdates: () -> Unit,
@@ -914,6 +1080,15 @@ private fun SettingsSubContent(
     var shareEmail by remember { mutableStateOf("") }
     var copiedKey by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+
+    var tgEnabled by remember(app?.id, state.appAlertsConfig) { mutableStateOf(state.appAlertsConfig.telegramEnabled) }
+    var tgToken by remember(app?.id, state.appAlertsConfig) { mutableStateOf(state.appAlertsConfig.telegramBotToken) }
+    var tgChat by remember(app?.id, state.appAlertsConfig) { mutableStateOf(state.appAlertsConfig.telegramChatId) }
+    var wgEnabled by remember(app?.id, state.appAlertsConfig) { mutableStateOf(state.appAlertsConfig.whatsgoEnabled) }
+    var wgUrl by remember(app?.id, state.appAlertsConfig) { mutableStateOf(state.appAlertsConfig.whatsgoUrl) }
+    var wgInstance by remember(app?.id, state.appAlertsConfig) { mutableStateOf(state.appAlertsConfig.whatsgoInstance) }
+    var wgToken by remember(app?.id, state.appAlertsConfig) { mutableStateOf(state.appAlertsConfig.whatsgoToken) }
+    var wgPhone by remember(app?.id, state.appAlertsConfig) { mutableStateOf(state.appAlertsConfig.whatsgoPhone) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -970,7 +1145,45 @@ private fun SettingsSubContent(
                 ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("Alertas e Notificações", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        Text("Envie um disparo de teste pelos canais configurados no servidor:", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("Telegram Ativo", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                            Switch(checked = tgEnabled, onCheckedChange = { tgEnabled = it })
+                        }
+                        OutlinedTextField(value = tgToken, onValueChange = { tgToken = it }, label = { Text("Token do Robô Telegram") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = tgChat, onValueChange = { tgChat = it }, label = { Text("Identificador do Chat") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("WhatsApp (WhatsGo) Ativo", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                            Switch(checked = wgEnabled, onCheckedChange = { wgEnabled = it })
+                        }
+                        OutlinedTextField(value = wgUrl, onValueChange = { wgUrl = it }, label = { Text("Endereço do WhatsGo") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = wgInstance, onValueChange = { wgInstance = it }, label = { Text("Instância") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = wgToken, onValueChange = { wgToken = it }, label = { Text("Chave de Acesso") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = wgPhone, onValueChange = { wgPhone = it }, label = { Text("Número WhatsApp") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+
+                        Button(
+                            onClick = {
+                                onSaveAlerts(
+                                    app.id,
+                                    AppAlertsConfig(
+                                        telegramEnabled = tgEnabled,
+                                        telegramBotToken = tgToken,
+                                        telegramChatId = tgChat,
+                                        whatsgoEnabled = wgEnabled,
+                                        whatsgoUrl = wgUrl,
+                                        whatsgoInstance = wgInstance,
+                                        whatsgoToken = wgToken,
+                                        whatsgoPhone = wgPhone,
+                                        notifyOnError = true
+                                    )
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Salvar Configurações de Alertas")
+                        }
+
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(onClick = { onTestTelegram(app.id) }, modifier = Modifier.weight(1f)) {
                                 Text("Testar Telegram")

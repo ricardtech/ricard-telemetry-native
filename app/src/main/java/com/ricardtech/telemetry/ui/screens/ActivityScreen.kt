@@ -3,6 +3,8 @@ package com.ricardtech.telemetry.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -23,6 +25,7 @@ import com.ricardtech.telemetry.data.model.SessionDetails
 import com.ricardtech.telemetry.ui.components.countryFlagEmoji
 import com.ricardtech.telemetry.ui.components.formatDuration
 import com.ricardtech.telemetry.ui.components.formatIsoDateBr
+import com.ricardtech.telemetry.ui.components.parseTimelineProps
 import com.ricardtech.telemetry.ui.theme.PrimaryBlue
 import com.ricardtech.telemetry.viewmodel.TelemetryUiState
 
@@ -238,7 +241,7 @@ fun ActivityScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SessionTimelineBottomSheet(
     timeline: SessionDetails,
@@ -320,13 +323,28 @@ fun SessionTimelineBottomSheet(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                if (evProps.isNotBlank() && evProps != "{}") {
-                                    Text(
-                                        text = evProps,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontFamily = FontFamily.Monospace,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                                val parsedProps = parseTimelineProps(evProps)
+                                if (parsedProps.isNotEmpty()) {
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier.padding(top = 4.dp)
+                                    ) {
+                                        parsedProps.forEach { (k, v) ->
+                                            Surface(
+                                                shape = RoundedCornerShape(8.dp),
+                                                color = MaterialTheme.colorScheme.surface,
+                                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                                            ) {
+                                                Text(
+                                                    text = "$k: $v",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }

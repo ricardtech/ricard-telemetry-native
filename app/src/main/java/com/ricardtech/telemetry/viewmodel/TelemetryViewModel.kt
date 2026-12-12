@@ -61,6 +61,7 @@ data class TelemetryUiState(
     val errorDetailLoading: Boolean = false,
     // Analytics / Live / Sessions / Alerts
     val topCountries: List<TopNItem> = emptyList(),
+    val topRegions: List<TopNItem> = emptyList(),
     val topOs: List<TopNItem> = emptyList(),
     val topAppVersions: List<TopNItem> = emptyList(),
     val topEvents: List<TopNItem> = emptyList(),
@@ -71,6 +72,7 @@ data class TelemetryUiState(
     val liveSessions: List<SessionItem> = emptyList(),
     val historicalSessions: PaginatedActivities? = null,
     val alerts: List<AlertRule> = emptyList(),
+    val appAlertsConfig: AppAlertsConfig = AppAlertsConfig(),
     val shares: List<AppShareDto> = emptyList(),
     val s3Config: S3ExportConfig = S3ExportConfig(),
     val monitors: List<MonitorItem> = emptyList(),
@@ -359,6 +361,7 @@ class TelemetryViewModel(application: Application) : AndroidViewModel(applicatio
         val (from, to) = isoRange(_state.value.period)
         coroutineScope {
             val countriesD = async { runCatching { api().getTopCountries(targetAppId, from, to) }.getOrDefault(emptyList()) }
+            val regionsD = async { runCatching { api().getTopRegions(targetAppId, from, to) }.getOrDefault(emptyList()) }
             val osD = async { runCatching { api().getTopOs(targetAppId, from, to) }.getOrDefault(emptyList()) }
             val versD = async { runCatching { api().getTopAppVersions(targetAppId, from, to) }.getOrDefault(emptyList()) }
             val eventsD = async { runCatching { api().getTopEvents(targetAppId, from, to) }.getOrDefault(emptyList()) }
@@ -367,8 +370,8 @@ class TelemetryViewModel(application: Application) : AndroidViewModel(applicatio
             val propsD = async { runCatching { api().getTopProps(targetAppId, from, to) }.getOrDefault(emptyList()) }
             val engD = async { runCatching { api().getEngagement(targetAppId, from, to) }.getOrNull() }
             val liveD = async { runCatching { api().getLiveSessions(targetAppId) }.getOrDefault(emptyList()) }
-            val histD = async { runCatching { api().getHistoricalSessions(targetAppId, 1, 25) }.getOrNull() }
             val alertsD = async { runCatching { api().getAlerts(targetAppId) }.getOrDefault(emptyList()) }
+            val alertsCfgD = async { runCatching { api().getAppAlertsConfig(targetAppId) }.getOrNull() }
             val sharesD = async { runCatching { api().listShares(targetAppId) }.getOrDefault(emptyList()) }
             val s3D = async { runCatching { api().getS3Export(targetAppId) }.getOrNull() }
             val monD = async { runCatching { api().listMonitors() }.getOrDefault(emptyList()) }
@@ -377,6 +380,7 @@ class TelemetryViewModel(application: Application) : AndroidViewModel(applicatio
             _state.update {
                 it.copy(
                     topCountries = countriesD.await(),
+                    topRegions = regionsD.await(),
                     topOs = osD.await(),
                     topAppVersions = versD.await(),
                     topEvents = eventsD.await(),
@@ -385,8 +389,8 @@ class TelemetryViewModel(application: Application) : AndroidViewModel(applicatio
                     topProps = propsD.await(),
                     engagement = engD.await(),
                     liveSessions = liveD.await(),
-                    historicalSessions = histD.await(),
                     alerts = alertsD.await(),
+                    appAlertsConfig = alertsCfgD.await() ?: AppAlertsConfig(),
                     shares = sharesD.await(),
                     s3Config = s3D.await() ?: S3ExportConfig(),
                     monitors = monD.await(),
@@ -573,6 +577,17 @@ class TelemetryViewModel(application: Application) : AndroidViewModel(applicatio
                 _state.update { it.copy(statusMessage = "Alerta de teste enviado pelo WhatsApp!") }
             }.onFailure { e ->
                 _state.update { it.copy(statusMessage = "Falha no teste WhatsApp: ${e.message}") }
+            }
+        }
+    }
+
+    fun saveAppAlertsConfig(appId: String, config: AppAlertsConfig) {
+        viewModelScope.launch {
+            runCatching {
+                api().saveAppAlertsConfig(appId, config)
+                _state.update { it.copy(appAlertsConfig = config, statusMessage = "Alertas do aplicativo salvos!") }
+            }.onFailure { e ->
+                _state.update { it.copy(statusMessage = "Erro ao salvar alertas: ${e.message}") }
             }
         }
     }

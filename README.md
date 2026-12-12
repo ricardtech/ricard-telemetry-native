@@ -1,7 +1,7 @@
 # Ricard Tech — Telemetria e Análise (Android Nativo)
 
-![Versão](https://img.shields.io/badge/vers%C3%A3o-v1.2.2-2563eb?style=flat-square)
-![Version Code](https://img.shields.io/badge/versionCode-10202-3b82f6?style=flat-square)
+![Versão](https://img.shields.io/badge/vers%C3%A3o-v1.3.0-2563eb?style=flat-square)
+![Version Code](https://img.shields.io/badge/versionCode-10300-3b82f6?style=flat-square)
 ![Stack](https://img.shields.io/badge/Kotlin-Jetpack%20Compose%20%2B%20Material%203-10b981?style=flat-square)
 
 Aplicativo Android nativo oficial para o console de telemetria **Aptabase** (`https://telemetry.ricardtech.top`), desenvolvido em **Kotlin + Jetpack Compose + Material 3** com paridade completa de recursos do painel web, layout 100% mobile-first em cards e verificação automática de atualizações via **Loja de APK** (`loja.ricardtv.top`).
@@ -17,7 +17,7 @@ Aplicativo Android nativo oficial para o console de telemetria **Aptabase** (`ht
 ```bash
 ./build_remote.sh
 ```
-O script sincroniza o código para o servidor `srv01br` e gera o APK assinado `Ricard_Telemetry_v1.2.2_Release.apk` usando `ghcr.io/cirruslabs/android-sdk:34`.
+O script sincroniza o código para o servidor `srv01br` e gera o APK assinado `Ricard_Telemetry_v1.3.0_Release.apk` usando `ghcr.io/cirruslabs/android-sdk:34`.
 
 ## Documentação Completa
 Consulte [DOCUMENTACAO_COMPLETA.md](DOCUMENTACAO_COMPLETA.md) para detalhes de arquitetura, endpoints REST, design system e governança.
