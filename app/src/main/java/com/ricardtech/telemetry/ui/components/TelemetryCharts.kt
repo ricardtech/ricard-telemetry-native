@@ -282,28 +282,32 @@ fun AppSelectorBottomSheet(
                     }
                 }
 
-                val grouped = apps.groupBy { it.category ?: "other" }
-                grouped.forEach { (cat, groupApps) ->
-                    item {
-                        Text(
-                            text = categoryLabel(cat).uppercase(),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(top = 8.dp, start = 4.dp, bottom = 2.dp)
-                        )
-                    }
-                    items(groupApps, key = { it.id }) { app ->
-                        AppSelectorRow(
-                            name = app.name,
-                            subtitle = app.appKey.take(16),
-                            selected = selectedAppId == app.id,
-                            isGlobal = false,
-                            onClick = {
-                                onSelectApp(app.id)
-                                onDismiss()
-                            }
-                        )
+                val categoryOrder = listOf("android", "web", "server", "other")
+                val grouped = apps.groupBy { resolveAppCategory(it) }
+                categoryOrder.forEach { cat ->
+                    val groupApps = grouped[cat].orEmpty()
+                    if (groupApps.isNotEmpty()) {
+                        item {
+                            Text(
+                                text = categoryLabel(cat).uppercase(),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(top = 8.dp, start = 4.dp, bottom = 2.dp)
+                            )
+                        }
+                        items(groupApps, key = { it.id }) { app ->
+                            AppSelectorRow(
+                                name = app.name,
+                                subtitle = app.appKey.take(16),
+                                selected = selectedAppId == app.id,
+                                isGlobal = false,
+                                onClick = {
+                                    onSelectApp(app.id)
+                                    onDismiss()
+                                }
+                            )
+                        }
                     }
                 }
             }

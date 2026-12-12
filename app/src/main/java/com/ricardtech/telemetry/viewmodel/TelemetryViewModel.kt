@@ -25,7 +25,8 @@ import java.util.TimeZone
 enum class PeriodFilter(val label: String, val hours: Long, val granularity: String) {
     H24("24h", 24L, "Hour"),
     D7("7d", 24L * 7L, "Day"),
-    D30("30d", 24L * 30L, "Day")
+    D30("30d", 24L * 30L, "Day"),
+    ALL("Tudo", 24L * 365L, "Day")
 }
 
 data class TelemetryUiState(
@@ -46,6 +47,8 @@ data class TelemetryUiState(
     val totalEvents: Long = 0L,
     val totalUsers: Long = 0L,
     val totalSessions: Long = 0L,
+    val usageDurationSeconds: Double = 0.0,
+    val bandwidthRows: List<BandwidthPoint> = emptyList(),
     val liveSessionsCount: Int = 0,
     val periodicSeries: List<PeriodicPoint> = emptyList(),
     val appSummaries: List<AppUsageSummary> = emptyList(),
@@ -258,7 +261,7 @@ class TelemetryViewModel(application: Application) : AndroidViewModel(applicatio
                             bandwidthBytes = bwBytes
                         ),
                         periodic,
-                        bwReqs
+                        Pair(bwReqs, metrics.durationSeconds)
                     )
                 }
             }.awaitAll()
@@ -276,15 +279,19 @@ class TelemetryViewModel(application: Application) : AndroidViewModel(applicatio
             .map { PeriodicPoint(it.key, it.value.first, it.value.second) }
 
         val sortedSummaries = summaries.map { it.first }.sortedByDescending { it.events }
+        val durations = summaries.map { it.third.second }.filter { it > 0.0 }
+        val avgDuration = if (durations.isEmpty()) 0.0 else durations.average()
+        val sumRequests: Long = summaries.sumOf { it.third.first }
 
         _state.update {
             it.copy(
                 totalEvents = sortedSummaries.sumOf { s -> s.events },
                 totalUsers = sortedSummaries.sumOf { s -> s.dailyUsers },
                 totalSessions = sortedSummaries.sumOf { s -> s.sessions },
+                usageDurationSeconds = avgDuration,
                 liveSessionsCount = sortedSummaries.sumOf { s -> s.liveCount },
                 totalBandwidthBytes = sortedSummaries.sumOf { s -> s.bandwidthBytes },
-                totalRequests = summaries.sumOf { s -> s.third },
+                totalRequests = sumRequests,
                 periodicSeries = mergedSeries,
                 appSummaries = sortedSummaries
             )
@@ -376,6 +383,7 @@ class TelemetryViewModel(application: Application) : AndroidViewModel(applicatio
             val s3D = async { runCatching { api().getS3Export(targetAppId) }.getOrNull() }
             val monD = async { runCatching { api().listMonitors() }.getOrDefault(emptyList()) }
             val dbsD = async { runCatching { api().getDatabasesHealth() }.getOrDefault(emptyList()) }
+            val bwD = async { runCatching { api().getBandwidth(targetAppId) }.getOrDefault(emptyList()) }
 
             _state.update {
                 it.copy(
@@ -394,7 +402,8 @@ class TelemetryViewModel(application: Application) : AndroidViewModel(applicatio
                     shares = sharesD.await(),
                     s3Config = s3D.await() ?: S3ExportConfig(),
                     monitors = monD.await(),
-                    databases = dbsD.await()
+                    databases = dbsD.await(),
+                    bandwidthRows = bwD.await()
                 )
             }
         }

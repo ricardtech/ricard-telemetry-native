@@ -4,7 +4,7 @@ set -e
 REMOTE_HOST="srv01br"
 REMOTE_DIR="/root/builds/ricard_telemetry_native"
 LOCAL_DIR="/home/alaxricard/Documentos/APK/RicardTelemetry_Native"
-VERSION="1.3.0"
+VERSION="1.3.1"
 
 echo "=================================================="
 echo "🚀 Compilação Remota: Ricard Tetch - Telemetria (v$VERSION)"

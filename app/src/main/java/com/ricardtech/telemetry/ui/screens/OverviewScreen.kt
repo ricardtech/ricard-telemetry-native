@@ -67,7 +67,7 @@ fun OverviewScreen(
 
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PeriodFilter.entries.forEach { p ->
+                listOf(PeriodFilter.H24, PeriodFilter.D7, PeriodFilter.D30).forEach { p ->
                     FilterChip(
                         selected = state.period == p,
                         onClick = { onSelectPeriod(p) },

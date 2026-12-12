@@ -6,6 +6,25 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.
 
 ---
 
+## [1.3.1] - 12/12/2026
+
+### Adicionado
+- **Instruções de Integração Completas com 18 SDKs (`InstructionsContent.kt`)**:
+  - Card **Análise Web** com snippet completo de auto-hospedagem (`page_view`, `page_exit`, UTM e `aptabaseTrack`) e botão **Copiar**.
+  - Card **Chave de aplicativo** com cópia rápida.
+  - Seletor dropdown com todos os **18 frameworks/SDKs** do painel web (`Android (Kotlin)`, `Apple (iOS / macOS / Swift)`, `Electron`, `Flutter`, `NativeScript`, `Next.js`, `.NET MAUI`, `Python`, `Unity Engine`, `React`, `React Native`, `Remix`, `Tauri`, `Unreal Engine`, `Vue`, `Nuxt.js`, `Web App (JS / TS)`, `Extensão de Navegador`) + botão **Ver no GitHub** e blocos estruturados **1. Instalação**, **2. Inicialização** e **3. Rastreando Eventos** com cópia individual.
+- **Funis de Conversão em Paridade 1:1 (`MoreAndSubScreens.kt`)**:
+  - Seletor de período (`Últimas 24h`, `Últimos 7 dias`, `Últimos 30 dias`), 4 cards de resumo (`Taxa Geral de Conversão`, `Entradas no Funil`, `Fluxos Concluídos`, `Maior Abandono`), **Sugestões Rápidas** (`Fluxo Principal`), dropdown automático por etapa populado com os eventos reais do app selecionado, botões **Adicionar Etapa** / **Remover** e **Detalhamento Numérico do Funil**.
+- **Tela Uso em Paridade 1:1 (`MoreAndSubScreens.kt`, `TelemetryViewModel.kt`, `TelemetryModels.kt`)**:
+  - Seletor de período (`24h`, `7d`, `30d`, `Todo o período`), 4 cards (`Usuários`, `Sessões`, `Eventos`, `Duração média`), 5 abas em **Recursos por categoria** (`Eventos`, `Sistemas`, `Versões`, `Países`, `Dispositivos`) e tabela paginada **Consumo de Banda HTTP (por hora)**.
+
+### Corrigido
+- **Agrupamento do Seletor de Aplicativos (`FormatUtils.kt`, `TelemetryCharts.kt`)**: Portado o algoritmo completo de `app-categories.ts` (`resolveAppCategory` com `EXPLICIT_APP_CATEGORIES` + inferência por regex e ordem `android`, `web`, `server`, `other`) para separar corretamente **APLICATIVOS ANDROID** (`Play Max`, `Max Vision`, `IBO One`, `IBO Player Pro`, `YouTivi`) de **WEB** (`CDN Proxy`, `DeskMax CRM`, `Loja de Aplicativos`, `Omni Gestor`, `Pay Hub`, `Painel Unificado`, `Vikunja - Ricard Tasks`).
+- **Quebra Vertical de Porcentagem nos Funis (`MoreAndSubScreens.kt`)**: Aplicado `Modifier.weight(1f)` no nome da etapa e `maxLines = 1, softWrap = false` na porcentagem/contagem em `FunnelsSubContent`.
+
+### 📊 Métricas de Código
+- **Total**: **5.961 linhas** de código em **29 arquivos-fonte** (`19` `.kt` · `3` `.kts` · `7` `.xml`).
+
 ## [1.3.0] - 11/12/2026
 
 ### Adicionado

@@ -3,11 +3,11 @@
 ## 1. Visão Geral, Propósito e Métricas do Projeto
 O **Ricard Tech — Telemetria e Análise** (`com.ricardtech.telemetry`) é o aplicativo Android nativo oficial para observabilidade, telemetria, análise de tráfego, monitoramento de disponibilidade, acompanhamento de erros e administração de aplicações conectadas ao servidor **Aptabase** (`https://telemetry.ricardtech.top`).
 
-- **Versão Atual:** `1.3.0` (`versionCode = 10300`)
+- **Versão Atual:** `1.3.1` (`versionCode = 10301`)
 - **Identificador do Pacote (`applicationId`):** `com.ricardtech.telemetry`
 - **SDK Android:** `minSdk 24` · `targetSdk 34` · `compileSdk 34` · JVM `17`
 - **Stack Tecnológica:** Kotlin `2.0.0` · Jetpack Compose BOM `2024.09.03` · Material 3 · Navigation Compose `2.7.7` · Lifecycle/ViewModel `2.8.2` · Coroutines `1.8.1` · Retrofit `2.11.0` · OkHttp `4.12.0` · Gson `2.11.0` · DataStore Preferences `1.1.1`
-- **Métricas Atuais de Código-Fonte:** **5.080 linhas** de código em **28 arquivos-fonte** (`18` `.kt` com **4.864 linhas** · `3` `.kts` com **133 linhas** · `7` `.xml` com **83 linhas**).
+- **Métricas Atuais de Código-Fonte:** **5.961 linhas** de código em **29 arquivos-fonte** (`19` `.kt` com **5.745 linhas** · `3` `.kts` com **133 linhas** · `7` `.xml` com **83 linhas**).
 
 ---
 
@@ -29,7 +29,7 @@ O **Ricard Tech — Telemetria e Análise** (`com.ricardtech.telemetry`) é o ap
 Define todos os DTOs serializados via Gson em paridade com o backend Rust do Aptabase:
 - **Autenticação & Versão:** `LoginRequest(email, password)`, `UserAccount(id, name, email)`, `VersionResponse(version)`.
 - **Aplicações & Equipe:** `AppItem(id, name, iconPath, appKey, category, hasOwnership, hasEvents, lockReason)`, `CreateAppRequest`, `UpdateAppRequest`, `AppShareDto(email, createdAt)`.
-- **Métricas & Séries Temporais:** `KeyMetricsResponse(current, previous)`, `KeyMetricsBucket(dailyUsers, sessions, events)`, `PeriodicPoint(period, sessions, events)`, `BandwidthPoint(inboundBytes, outboundBytes, requestsCount)`, `AppUsageSummary(id, name, category, events, sessions, dailyUsers, liveCount, bandwidthBytes)`.
+- **Métricas & Séries Temporais:** `KeyMetricsResponse(current, previous)`, `KeyMetricsBucket(dailyUsers, sessions, events, durationSeconds)`, `PeriodicPoint(period, sessions, events)`, `BandwidthPoint(bucketHour, inboundBytes, outboundBytes, requestsCount)`, `AppUsageSummary(id, name, category, events, sessions, dailyUsers, liveCount, bandwidthBytes)`.
 - **Rankings & Engajamento:** `TopNItem(name, value)` (alinhado ao retorno real `/api/_stats/top-*`), `DeviceDetailedItem(name, devices, sessions, events)` (alinhado a `/api/_stats/top-devices-detailed`), `EngagementStats(avgSessionDuration, avgEventsPerSession, viewsPerVisit, bounceRate)`, `PropItem(stringKey, stringValue, events)`.
 - **Sessões & Atividade:** `SessionItem(id, startedAt, duration, eventsCount, appVersion, countryCode, regionName, osName, osVersion, deviceModel, clientIp, dnsHost, userName)`, `PaginatedActivities(items, total, page, pageSize, totalPages)`, `SessionDetails(..., eventsName, eventsTimestamp, eventsStringProps)`.
 - **Erros:** `ErrorItem(errorId, timestamp, errorType, errorMessage, stackTrace, platform, osName, osVersion, appVersion, sdkVersion, sessionId, severity, kind)`.
@@ -55,7 +55,7 @@ Define todos os DTOs serializados via Gson em paridade com o backend Rust do Apt
   - Exibe versão instalada, nova versão, descrição da atualização e botão **Baixar atualização**, que abre diretamente o link `downloadUrl.ifBlank { updateUrl }` (ex.: `https://loja.ricardtv.top/go/telemetry`) no navegador/instalador para download direto do novo APK.
 
 ### 3.4 Gerenciamento de Estado (`viewmodel/TelemetryViewModel.kt`)
-- **`TelemetryUiState`**: Estado imutável consolidando sessão, lista de aplicativos, `selectedAppId` (`""` = Todos os Aplicativos), período (`H24`, `D7`, `D30`), métricas globais/por app, séries temporais, atividade paginada, linha do tempo, erros, fontes de tráfego, propriedades, monitores, saúde dos bancos, histórico de monitor, compartilhamentos, S3/RustFS e `availableUpdate`.
+- **`TelemetryUiState`**: Estado imutável consolidando sessão, lista de aplicativos, `selectedAppId` (`""` = Todos os Aplicativos), período (`H24`, `D7`, `D30`, `ALL`), métricas globais/por app (`usageDurationSeconds`, `bandwidthRows`), séries temporais, atividade paginada, linha do tempo, erros, fontes de tráfego, propriedades, monitores, saúde dos bancos, histórico de monitor, compartilhamentos, S3/RustFS e `availableUpdate`.
 - **Execução Concorrente:** `loadOverviewInternal()` e `loadAnalyticsInternal()` usam `coroutineScope` + `async`/`awaitAll` para carregar todos os endpoints em paralelo sem travar a UI.
 - **Ações de Mutação:** `createApp`, `renameApp`, `deleteApp`, `addShare`, `removeShare`, `saveS3Export`, `syncS3Export`, `createMonitor`, `deleteMonitor`, `loadMonitorHistory`, `testTelegramAlert`, `testWhatsgoAlert`, `checkForUpdates`.
 
@@ -67,9 +67,10 @@ Define todos os DTOs serializados via Gson em paridade com o backend Rust do Apt
     1. **`Início` (`OverviewScreen.kt`)**: Filtros `24h` / `7d` / `30d`, 4 cards de KPI (`Banda Total (API)`, `Eventos`, `Usuários Diários`, `Sessões` + `ao vivo agora`), gráfico nativo `Canvas` (`ActivityLineChart` com alternância Eventos/Sessões), cards clicáveis de **Consumo por aplicativo** e card de **Principais Países**.
     2. **`Atividade` (`ActivityScreen.kt`)**: Cards responsivos (sem tabelas horizontais) com iniciais, usuário/ID, bandeira + região, dispositivo + SO, badge da versão do app, IP, total de eventos, duração e data/hora formatada (`dd/MM/yyyy HH:mm:ss`) + paginação; tocar abre `SessionTimelineBottomSheet`.
     3. **`Erros` (`ErrorsScreen.kt`)**: Filtros por severidade (`Todos`, `Fatal / Crítico`, `Erro`, `Aviso`) e cards clicáveis que abrem `ErrorDetailBottomSheet` com **Mensagem Completa** (botão Copiar), **Rastreamento de Pilha** (scroll horizontal + Copiar), biblioteca, SO/versão e botão **Ver Sessão na Linha do Tempo**.
-    4. **`Mais` (`MoreAndSubScreens.kt`)**: Grade em cards agrupados com 100% das seções do console web:
-       - **Observabilidade:** `Análise` (`AnalyticsSubContent`), `Uso` (`UsageSubContent`), `Monitores` (`MonitorsSubContent` com cards de resumo, saúde dos bancos de dados, criação/exclusão e histórico), `Painel` (`DashboardSubContent` com Eventos/Visita, Taxa de Rejeição, Fontes de Tráfego e Principais Propriedades).
-       - **Aplicativo:** `Ao Vivo` (`LiveSubContent`), `Usuários & Sessões` (`SessionsSubContent`), `Funis de Conversão` (`FunnelsSubContent` interativo por etapas), `Exportar` (`ExportSubContent` CSV + RustFS/S3), `Instruções` (`InstructionsSubContent` com trechos Web e Kotlin copiáveis) e `Configurações` (`SettingsSubContent` com Geral/Chave, Alertas com teste Telegram/WhatsApp, Compartilhamento, Verificar Atualizações, Tema, Sair e Zona de Perigo).
+    4. **`Mais` (`MoreAndSubScreens.kt` + `InstructionsContent.kt`)**: Grade em cards agrupados com 100% das seções do console web:
+       - **Observabilidade:** `Análise` (`AnalyticsSubContent`), `Uso` (`UsageSubContent` com período `24h/7d/30d/Tudo`, 4 cards `Usuários/Sessões/Eventos/Duração média`, 5 abas `Eventos/Sistemas/Versões/Países/Dispositivos` e tabela paginada `Consumo de Banda HTTP (por hora)`), `Monitores` (`MonitorsSubContent` com cards de resumo, saúde dos bancos de dados, criação/exclusão e histórico), `Painel` (`DashboardSubContent` com Eventos/Visita, Taxa de Rejeição, Fontes de Tráfego, Mídia/Esportes e Principais Propriedades).
+       - **Aplicativo:** `Ao Vivo` (`LiveSubContent`), `Usuários & Sessões` (`SessionsSubContent`), `Funis de Conversão` (`FunnelsSubContent` com período, 4 KPIs, Sugestões Rápidas, dropdown automático de etapas por app, progressão e detalhamento numérico), `Exportar` (`ExportSubContent` CSV + RustFS/S3), `Instruções` (`InstructionsSubContent` em `InstructionsContent.kt` com card Análise Web, Chave do Aplicativo, dropdown de 18 SDKs, link GitHub e blocos `1. Instalação`, `2. Inicialização`, `3. Rastreando Eventos`) e `Configurações` (`SettingsSubContent` com Geral/Chave, Alertas com teste Telegram/WhatsApp, Compartilhamento, Verificar Atualizações, Tema, Sair e Zona de Perigo).
+    5. **Seletor de Aplicativos (`TelemetryCharts.kt`, `FormatUtils.kt`)**: `AppSelectorBottomSheet` utiliza `resolveAppCategory()` em paridade 1:1 com `app-categories.ts` (`APLICATIVOS ANDROID`, `WEB`, `SERVIDOR`, `OUTROS`).
 
 ---
 

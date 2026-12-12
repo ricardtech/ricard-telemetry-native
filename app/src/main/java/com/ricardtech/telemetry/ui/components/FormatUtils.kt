@@ -1,5 +1,6 @@
 package com.ricardtech.telemetry.ui.components
 
+import com.ricardtech.telemetry.data.model.AppItem
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -96,7 +97,36 @@ fun categoryLabel(category: String?): String {
     return when (category?.lowercase(Locale.US)) {
         "android" -> "Aplicativos Android"
         "web" -> "Web"
-        "server" -> "Servidores e APIs"
+        "server" -> "Servidor"
         else -> "Outros"
     }
+}
+
+private val EXPLICIT_APP_CATEGORIES = mapOf(
+    "Play Max" to "android",
+    "Max Vision" to "android",
+    "IBO One" to "android",
+    "IBO Player Pro" to "android",
+    "YouTivi" to "android",
+    "CDN Proxy" to "web",
+    "DeskMax CRM" to "web",
+    "Loja de Aplicativos" to "web",
+    "Omni Gestor" to "web",
+    "Pay Hub" to "web",
+    "Painel Unificado" to "web",
+    "Vikunja - Ricard Tasks" to "web"
+)
+
+fun resolveAppCategory(app: AppItem): String {
+    val explicit = app.category?.trim()?.lowercase(Locale.US)
+    if (explicit == "android" || explicit == "web" || explicit == "server" || explicit == "other") {
+        return explicit
+    }
+    val trimmed = app.name.trim()
+    EXPLICIT_APP_CATEGORIES[trimmed]?.let { return it }
+    val lower = trimmed.lowercase(Locale.US)
+    if (Regex("tv|android|player|youtivi|max vision|play max|ibo").containsMatchIn(lower)) return "android"
+    if (Regex("server|backend|api|worker|daemon|cli").containsMatchIn(lower)) return "server"
+    if (Regex("web|site|proxy|painel|gestor|loja|crm|hub|vikunja|dashboard").containsMatchIn(lower)) return "web"
+    return "other"
 }

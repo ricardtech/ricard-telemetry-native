@@ -227,6 +227,7 @@ private fun TelemetryMainShell(vm: TelemetryViewModel) {
                     onSaveAlerts = { id, cfg -> vm.saveAppAlertsConfig(id, cfg) },
                     onTestTelegram = { id -> vm.testTelegramAlert(id) },
                     onTestWhatsgo = { id -> vm.testWhatsgoAlert(id) },
+                    onSelectPeriod = { vm.setPeriod(it) },
                     onCheckUpdates = { vm.checkForUpdates(manual = true) },
                     onToggleTheme = { vm.toggleDarkMode() },
                     onLogout = { vm.logout() }

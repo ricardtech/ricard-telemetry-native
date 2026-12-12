@@ -34,6 +34,7 @@ import com.ricardtech.telemetry.ui.components.*
 import com.ricardtech.telemetry.ui.theme.DangerRed
 import com.ricardtech.telemetry.ui.theme.PrimaryBlue
 import com.ricardtech.telemetry.ui.theme.SuccessGreen
+import com.ricardtech.telemetry.viewmodel.PeriodFilter
 import com.ricardtech.telemetry.viewmodel.TelemetryUiState
 
 enum class MoreSubScreen {
@@ -69,6 +70,7 @@ fun MoreHubScreen(
     onSaveAlerts: (String, AppAlertsConfig) -> Unit,
     onTestTelegram: (String) -> Unit,
     onTestWhatsgo: (String) -> Unit,
+    onSelectPeriod: (PeriodFilter) -> Unit,
     onCheckUpdates: () -> Unit,
     onToggleTheme: () -> Unit,
     onLogout: () -> Unit
@@ -88,8 +90,8 @@ fun MoreHubScreen(
         MoreSubScreen.ANALYTICS -> SubScreenScaffold("Análise Detalhada", { onNavigateSub(MoreSubScreen.MENU) }) {
             AnalyticsSubContent(state)
         }
-        MoreSubScreen.USAGE -> SubScreenScaffold("Uso e Banda", { onNavigateSub(MoreSubScreen.MENU) }) {
-            UsageSubContent(state)
+        MoreSubScreen.USAGE -> SubScreenScaffold("Uso", { onNavigateSub(MoreSubScreen.MENU) }) {
+            UsageSubContent(state, onSelectPeriod)
         }
         MoreSubScreen.MONITORS -> SubScreenScaffold("Monitores e Alertas", { onNavigateSub(MoreSubScreen.MENU) }) {
             MonitorsSubContent(state, onCreateMonitor, onDeleteMonitor, onOpenMonitorHistory)
@@ -101,7 +103,7 @@ fun MoreHubScreen(
             SessionsSubContent(state, onOpenTimeline)
         }
         MoreSubScreen.FUNNELS -> SubScreenScaffold("Funis de Conversão", { onNavigateSub(MoreSubScreen.MENU) }) {
-            FunnelsSubContent(state)
+            FunnelsSubContent(state, onSelectPeriod)
         }
         MoreSubScreen.EXPORT -> SubScreenScaffold("Exportar Dados", { onNavigateSub(MoreSubScreen.MENU) }) {
             ExportSubContent(state, onSaveS3, onSyncS3)
@@ -385,99 +387,479 @@ private fun AnalyticsSubContent(state: TelemetryUiState) {
 }
 
 @Composable
-private fun UsageSubContent(state: TelemetryUiState) {
+private fun UsageSubContent(
+    state: TelemetryUiState,
+    onSelectPeriod: (PeriodFilter) -> Unit
+) {
+    var resourceTab by remember { mutableStateOf("eventos") }
+    var bwPage by remember(state.selectedAppId, state.bandwidthRows.size) { mutableStateOf(1) }
+    val bwPageSize = 15
+    val bwTotalPages = ((state.bandwidthRows.size + bwPageSize - 1) / bwPageSize).coerceAtLeast(1)
+    val pagedBw = state.bandwidthRows.drop((bwPage - 1) * bwPageSize).take(bwPageSize)
+
+    val resourceTabs = listOf(
+        "eventos" to "Eventos",
+        "sistemas" to "Sistemas",
+        "versoes" to "Versões",
+        "paises" to "Países",
+        "dispositivos" to "Dispositivos"
+    )
+
+    val currentRows: List<Pair<String, Long>> = when (resourceTab) {
+        "eventos" -> state.topEvents.take(15).map { it.name to it.value.toLong() }
+        "sistemas" -> state.topOs.take(15).map { it.name to it.value.toLong() }
+        "versoes" -> state.topAppVersions.take(15).map { it.name to it.value.toLong() }
+        "paises" -> state.topCountries.take(15).map { "${countryFlagEmoji(it.name)} ${it.name}" to it.value.toLong() }
+        else -> state.topDevices.take(15).map { "${it.name} (${it.devices} ap.)" to it.events }
+    }
+    val emptyLabel = when (resourceTab) {
+        "eventos" -> "Nenhum evento no período."
+        "sistemas" -> "Nenhum sistema operacional no período."
+        "versoes" -> "Nenhuma versão de app no período."
+        "paises" -> "Nenhum país no período."
+        else -> "Nenhum dispositivo no período."
+    }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                KpiCard("Banda Total", formatBytes(state.totalBandwidthBytes), modifier = Modifier.weight(1f))
-                KpiCard("Requisições", state.totalRequests.toString(), modifier = Modifier.weight(1f))
-            }
-        }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                KpiCard("Eventos", state.totalEvents.toString(), modifier = Modifier.weight(1f))
-                KpiCard("Sessões", state.totalSessions.toString(), modifier = Modifier.weight(1f))
-            }
-        }
-        item { TopListCard("Consumo por Aplicativo (Eventos)", state.appSummaries.map { it.name to it.events }) }
-    }
-}
-
-@Composable
-private fun FunnelsSubContent(state: TelemetryUiState) {
-    val events = state.topEvents
-    var selectedSteps by remember(events) {
-        mutableStateOf(events.take(3).map { it.name })
-    }
-
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item {
-            Text(
-                text = "Selecione os eventos na ordem do funil para calcular a conversão:",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-
         item {
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                events.take(10).forEach { ev ->
-                    val chosen = selectedSteps.contains(ev.name)
+                listOf(
+                    PeriodFilter.H24 to "Últimas 24h",
+                    PeriodFilter.D7 to "Últimos 7 dias",
+                    PeriodFilter.D30 to "Últimos 30 dias",
+                    PeriodFilter.ALL to "Todo o período"
+                ).forEach { (p, lbl) ->
                     FilterChip(
-                        selected = chosen,
-                        onClick = {
-                            selectedSteps = if (chosen && selectedSteps.size > 2) {
-                                selectedSteps - ev.name
-                            } else if (!chosen) {
-                                selectedSteps + ev.name
-                            } else selectedSteps
-                        },
-                        label = { Text(ev.name) }
+                        selected = state.period == p,
+                        onClick = { onSelectPeriod(p) },
+                        label = { Text(lbl, maxLines = 1, softWrap = false) }
                     )
                 }
             }
         }
 
-        if (selectedSteps.isEmpty()) {
-            item {
-                Text("Sem eventos suficientes no período.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                KpiCard("Usuários", state.totalUsers.toString(), modifier = Modifier.weight(1f))
+                KpiCard("Sessões", state.totalSessions.toString(), modifier = Modifier.weight(1f))
             }
-        } else {
-            val map = events.associate { it.name to it.value.toLong() }
-            var prev = Long.MAX_VALUE
-            val firstCount = (map[selectedSteps.first()] ?: 1L).coerceAtLeast(1L)
-            items(selectedSteps.indices.toList()) { idx ->
-                val stepName = selectedSteps[idx]
-                val raw = map[stepName] ?: 0L
-                val count = if (idx == 0) raw else minOf(prev, raw)
-                prev = count
-                val pct = (count.toFloat() / firstCount.toFloat()).coerceIn(0f, 1f)
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                KpiCard("Eventos", state.totalEvents.toString(), modifier = Modifier.weight(1f))
+                KpiCard("Duração média", formatDuration(state.usageDurationSeconds.toLong()), modifier = Modifier.weight(1f))
+            }
+        }
+
+        item {
+            Card(
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Recursos por categoria", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        resourceTabs.forEach { (id, lbl) ->
+                            FilterChip(
+                                selected = resourceTab == id,
+                                onClick = { resourceTab = id },
+                                label = { Text(lbl, maxLines = 1, softWrap = false) }
+                            )
+                        }
+                    }
+
+                    if (currentRows.isEmpty()) {
+                        Text(
+                            text = emptyLabel,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        )
+                    } else {
+                        val maxVal = currentRows.maxOfOrNull { it.second }?.coerceAtLeast(1L) ?: 1L
+                        currentRows.forEach { (label, value) ->
+                            val ratio = (value.toFloat() / maxVal.toFloat()).coerceIn(0f, 1f)
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f).padding(end = 8.dp)
+                                    )
+                                    Text(
+                                        text = value.toString(),
+                                        fontFamily = FontFamily.Monospace,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                                LinearProgressIndicator(
+                                    progress = { ratio },
+                                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)),
+                                    color = PrimaryBlue
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            Card(
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Consumo de Banda HTTP (por hora)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    if (pagedBw.isEmpty()) {
+                        Text(
+                            "Sem registros de banda ainda.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            Text("Hora", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1.4f))
+                            Text("Req.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(0.7f))
+                            Text("Ent. (KB)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(0.9f))
+                            Text("Saída (KB)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(0.9f))
+                        }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                        pagedBw.forEach { row ->
+                            val formattedHour = if (row.bucketHour.isNotBlank()) formatIsoDateBr(row.bucketHour) else "—"
+                            val inKb = String.format(java.util.Locale.US, "%.1f", row.inboundBytes / 1024.0)
+                            val outKb = String.format(java.util.Locale.US, "%.1f", row.outboundBytes / 1024.0)
+                            Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(formattedHour, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1.4f).padding(end = 4.dp))
+                                Text(row.requestsCount.toString(), style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, modifier = Modifier.weight(0.7f))
+                                Text(inKb, style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, modifier = Modifier.weight(0.9f))
+                                Text(outKb, style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, modifier = Modifier.weight(0.9f))
+                            }
+                        }
+                        if (bwTotalPages > 1) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("Página $bwPage de $bwTotalPages", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    OutlinedButton(onClick = { if (bwPage > 1) bwPage-- }, enabled = bwPage > 1) { Text("Anterior") }
+                                    OutlinedButton(onClick = { if (bwPage < bwTotalPages) bwPage++ }, enabled = bwPage < bwTotalPages) { Text("Próxima") }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private data class FunnelStepData(
+    val name: String,
+    val count: Long,
+    val totalConversion: Double,
+    val stepConversion: Double,
+    val dropRate: Double
+)
+
+@Composable
+private fun FunnelsSubContent(
+    state: TelemetryUiState,
+    onSelectPeriod: (PeriodFilter) -> Unit
+) {
+    val events = state.topEvents
+    val eventNamesKey = remember(state.selectedAppId, events) {
+        "${state.selectedAppId}:${events.joinToString("|") { it.name }}"
+    }
+    var selectedSteps by remember(eventNamesKey) {
+        mutableStateOf(events.take(3).map { it.name })
+    }
+    var openStepDropdown by remember { mutableStateOf<Int?>(null) }
+
+    val stepsData = remember(selectedSteps, events) {
+        if (selectedSteps.isEmpty()) return@remember emptyList()
+        val countsMap = events.associate { it.name to it.value.toLong() }
+        val first = (countsMap[selectedSteps.first()] ?: 0L).coerceAtLeast(1L)
+        var prev = Long.MAX_VALUE
+        selectedSteps.mapIndexed { idx, name ->
+            val raw = countsMap[name] ?: 0L
+            val count = if (idx == 0) raw else minOf(prev, raw)
+            val totalConv = (count.toDouble() / first.toDouble()) * 100.0
+            val stepConv = if (idx == 0) 100.0 else if (prev > 0L) (count.toDouble() / prev.toDouble()) * 100.0 else 0.0
+            val drop = if (idx == 0) 0.0 else (100.0 - stepConv).coerceAtLeast(0.0)
+            prev = count
+            FunnelStepData(name, count, totalConv, stepConv, drop)
+        }
+    }
+    val biggestDrop = stepsData.drop(1).filter { it.dropRate > 0.0 }.maxByOrNull { it.dropRate }
+    val appName = state.selectedApp?.name ?: "App"
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(
+                    PeriodFilter.H24 to "Últimas 24h",
+                    PeriodFilter.D7 to "Últimos 7 dias",
+                    PeriodFilter.D30 to "Últimos 30 dias"
+                ).forEach { (p, lbl) ->
+                    FilterChip(
+                        selected = state.period == p,
+                        onClick = { onSelectPeriod(p) },
+                        label = { Text(lbl, maxLines = 1, softWrap = false) }
+                    )
+                }
+            }
+        }
+
+        item {
+            val overallPct = if (stepsData.size >= 2) String.format(java.util.Locale.US, "%.1f%%", stepsData.last().totalConversion) else "0.0%"
+            val entries = stepsData.firstOrNull()?.count ?: 0L
+            val completed = if (stepsData.size >= 2) stepsData.last().count else 0L
+            val dropText = biggestDrop?.let { "${it.name} (-${String.format(java.util.Locale.US, "%.1f", it.dropRate)}%)" } ?: "Nenhum abandono"
+
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    KpiCard("Taxa Geral de Conversão", overallPct, "do 1º ao último passo", modifier = Modifier.weight(1f))
+                    KpiCard("Entradas no Funil", entries.toString(), "iniciaram o fluxo", modifier = Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    KpiCard("Fluxos Concluídos", completed.toString(), "atingiram a meta final", modifier = Modifier.weight(1f))
+                    KpiCard("Maior Abandono", dropText, modifier = Modifier.weight(1f))
+                }
+            }
+        }
+
+        item {
+            Card(
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Definição das Etapas do Funil", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text(
+                        "Escolha os eventos na ordem em que o usuário deve realizá-los",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.horizontalScroll(rememberScrollState())
+                    ) {
+                        Text("Sugestões Rápidas:", style = MaterialTheme.typography.labelSmall, color = PrimaryBlue, fontWeight = FontWeight.SemiBold)
+                        AssistChip(
+                            onClick = { selectedSteps = events.take(3).map { it.name } },
+                            label = { Text("Fluxo Principal ($appName)", maxLines = 1, softWrap = false) }
+                        )
+                    }
+
+                    if (events.isEmpty()) {
+                        Text("Nenhum evento registrado no período para selecionar.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        selectedSteps.forEachIndexed { idx, currentStep ->
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.background,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                            ) {
+                                Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text("Etapa ${idx + 1}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = PrimaryBlue)
+                                        if (selectedSteps.size > 2) {
+                                            IconButton(
+                                                onClick = {
+                                                    selectedSteps = selectedSteps.filterIndexed { i, _ -> i != idx }
+                                                },
+                                                modifier = Modifier.size(28.dp)
+                                            ) {
+                                                Icon(Icons.Default.Delete, contentDescription = "Remover etapa", tint = DangerRed, modifier = Modifier.size(16.dp))
+                                            }
+                                        }
+                                    }
+
+                                    Box {
+                                        Surface(
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = MaterialTheme.colorScheme.surface,
+                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .clickable { openStepDropdown = idx }
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    text = currentStep,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    fontWeight = FontWeight.Medium,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                Icon(Icons.Default.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(18.dp))
+                                            }
+                                        }
+
+                                        DropdownMenu(
+                                            expanded = openStepDropdown == idx,
+                                            onDismissRequest = { openStepDropdown = null },
+                                            modifier = Modifier.heightIn(max = 320.dp)
+                                        ) {
+                                            events.forEach { ev ->
+                                                DropdownMenuItem(
+                                                    text = {
+                                                        Text(
+                                                            "${ev.name} (${ev.value.toLong()})",
+                                                            fontWeight = if (ev.name == currentStep) FontWeight.Bold else FontWeight.Normal,
+                                                            color = if (ev.name == currentStep) PrimaryBlue else MaterialTheme.colorScheme.onSurface
+                                                        )
+                                                    },
+                                                    onClick = {
+                                                        selectedSteps = selectedSteps.mapIndexed { i, old -> if (i == idx) ev.name else old }
+                                                        openStepDropdown = null
+                                                    }
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        if (selectedSteps.size < events.size) {
+                            OutlinedButton(
+                                onClick = {
+                                    val next = events.firstOrNull { !selectedSteps.contains(it.name) } ?: events.last()
+                                    selectedSteps = selectedSteps + next.name
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Adicionar Etapa")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            Card(
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Progressão de Usuários por Etapa", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    if (stepsData.isEmpty()) {
+                        Text("Sem eventos suficientes para calcular funis neste período.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        stepsData.forEachIndexed { idx, step ->
+                            if (idx > 0) {
+                                Text(
+                                    text = "↓ ${String.format(java.util.Locale.US, "%.1f", step.stepConversion)}% continuaram",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(start = 8.dp)
+                                )
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "${idx + 1}. ${step.name}",
+                                        fontWeight = FontWeight.Bold,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f).padding(end = 8.dp)
+                                    )
+                                    Text(
+                                        text = "${step.count} (${String.format(java.util.Locale.US, "%.1f", step.totalConversion)}%)",
+                                        fontFamily = FontFamily.Monospace,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = PrimaryBlue,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                                LinearProgressIndicator(
+                                    progress = { (step.totalConversion / 100.0).toFloat().coerceIn(0f, 1f) },
+                                    modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(99.dp)),
+                                    color = PrimaryBlue
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (stepsData.isNotEmpty()) {
+            item {
                 Card(
                     shape = RoundedCornerShape(14.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                 ) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("${idx + 1}. $stepName", fontWeight = FontWeight.Bold)
-                            Text("${(pct * 100).toInt()}% ($count)", fontFamily = FontFamily.Monospace, color = PrimaryBlue)
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Detalhamento Numérico do Funil", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        stepsData.forEachIndexed { idx, step ->
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.background,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                            ) {
+                                Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text("#${idx + 1} · ${step.name}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text("Usuários: ${step.count}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text("Etapa: ${String.format(java.util.Locale.US, "%.1f", step.stepConversion)}%", style = MaterialTheme.typography.labelSmall, color = SuccessGreen)
+                                        Text("Abandono: ${String.format(java.util.Locale.US, "%.1f", step.dropRate)}%", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text("Total: ${String.format(java.util.Locale.US, "%.1f", step.totalConversion)}%", style = MaterialTheme.typography.labelSmall, color = PrimaryBlue, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
                         }
-                        LinearProgressIndicator(
-                            progress = { pct },
-                            modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(99.dp)),
-                            color = PrimaryBlue
-                        )
                     }
                 }
             }
@@ -556,127 +938,7 @@ private fun ExportSubContent(
     }
 }
 
-@Composable
-private fun InstructionsSubContent(state: TelemetryUiState) {
-    val app = state.selectedApp ?: return
-    val clipboard = LocalClipboardManager.current
-    val host = state.baseUrl.trimEnd('/')
-    var platform by remember { mutableStateOf("web") }
 
-    val snippet = when (platform) {
-        "web" -> """<!-- Telemetria Web (Cole antes de </body>) -->
-<script>
-(function () {
-  var CHAVE = '${app.appKey}';
-  var HOST = '$host';
-  var sid = sessionStorage.getItem('aptabase_sid') || (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()));
-  sessionStorage.setItem('aptabase_sid', sid);
-  function enviar(nome, props, keep) {
-    fetch(HOST + '/api/v0/event', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'App-Key': CHAVE },
-      keepalive: !!keep,
-      body: JSON.stringify({
-        timestamp: new Date().toISOString(),
-        sessionId: sid,
-        eventName: nome,
-        systemProps: { osName: 'Web', sdkVersion: 'aptabase-web@ricardtech' },
-        props: props || {}
-      })
-    }).catch(function () {});
-  }
-  enviar('page_view', { 'Página': location.pathname, 'Hostname': location.hostname });
-  window.aptabaseTrack = function (n, p) { enviar(n, p, false); };
-})();
-</script>"""
-        "android" -> """// Android (Kotlin) — Inicialização e Evento
-AptabaseTracker.init(
-    context = applicationContext,
-    appKey = "${app.appKey}",
-    host = "$host"
-)
-AptabaseTracker.trackEvent("app_open", mapOf("Usuário" to "AlaxRicard"))"""
-        "node" -> """// Node.js / Bun
-await fetch("$host/api/v0/event", {
-  method: "POST",
-  headers: { "Content-Type": "application/json", "App-Key": "${app.appKey}" },
-  body: JSON.stringify({
-    timestamp: new Date().toISOString(),
-    sessionId: crypto.randomUUID(),
-    eventName: "api_request",
-    systemProps: { osName: "Linux", sdkVersion: "aptabase-bun@1.0" },
-    props: { rota: "/health" }
-  })
-});"""
-        "python" -> """# Python (requests)
-import requests, uuid, datetime
-requests.post(
-    "$host/api/v0/event",
-    headers={"App-Key": "${app.appKey}"},
-    json={
-        "timestamp": datetime.datetime.utcnow().isoformat() + "Z",
-        "sessionId": str(uuid.uuid4()),
-        "eventName": "tarefa_executada",
-        "systemProps": {"osName": "Linux", "sdkVersion": "aptabase-py@1.0"},
-        "props": {"status": "ok"}
-    }
-)"""
-        else -> """curl -X POST "$host/api/v0/event" \
-  -H "Content-Type: application/json" \
-  -H "App-Key: ${app.appKey}" \
-  -d '{"eventName":"teste_api","systemProps":{"osName":"Linux","sdkVersion":"curl@1.0"},"props":{"origem":"terminal"}}'"""
-    }
-
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item {
-            Card(
-                shape = RoundedCornerShape(14.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-            ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Chave do Aplicativo (${app.name})", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text(app.appKey, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyMedium)
-                        TextButton(onClick = { clipboard.setText(AnnotatedString(app.appKey)) }) {
-                            Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Copiar")
-                        }
-                    }
-                }
-            }
-        }
-
-        item {
-            Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(
-                    "web" to "Site Web (JS)",
-                    "android" to "Android (Kotlin)",
-                    "node" to "Node / Bun",
-                    "python" to "Python",
-                    "curl" to "cURL"
-                ).forEach { (id, label) ->
-                    FilterChip(
-                        selected = platform == id,
-                        onClick = { platform = id },
-                        label = { Text(label, maxLines = 1, softWrap = false) }
-                    )
-                }
-            }
-        }
-
-        item {
-            SnippetCard("Código de Integração", snippet) {
-                clipboard.setText(AnnotatedString(snippet))
-            }
-        }
-    }
-}
 
 @Composable
 private fun SnippetCard(title: String, code: String, onCopy: () -> Unit) {

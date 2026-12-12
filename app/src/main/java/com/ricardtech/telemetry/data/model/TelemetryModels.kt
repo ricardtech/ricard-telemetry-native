@@ -45,7 +45,8 @@ data class KeyMetricsResponse(
 data class KeyMetricsBucket(
     val dailyUsers: Double = 0.0,
     val sessions: Long = 0L,
-    val events: Long = 0L
+    val events: Long = 0L,
+    val durationSeconds: Double = 0.0
 )
 
 data class PeriodicPoint(
@@ -55,6 +56,7 @@ data class PeriodicPoint(
 )
 
 data class BandwidthPoint(
+    val bucketHour: String = "",
     val inboundBytes: Long = 0L,
     val outboundBytes: Long = 0L,
     val requestsCount: Long = 0L
