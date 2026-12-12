@@ -16,7 +16,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ricardtech.telemetry.ui.components.AppSelectorBottomSheet
 import com.ricardtech.telemetry.ui.components.UpdateAvailableDialog
@@ -39,7 +38,7 @@ class MainActivity : ComponentActivity() {
             val vm: TelemetryViewModel = viewModel(
                 factory = ViewModelProvider.AndroidViewModelFactory.getInstance(application)
             )
-            val state by vm.state.collectAsStateWithLifecycle()
+            val state by vm.state.collectAsState()
 
             LaunchedEffect(Unit) {
                 vm.checkForUpdates(manual = false)
@@ -77,7 +76,7 @@ class MainActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TelemetryMainShell(vm: TelemetryViewModel) {
-    val state by vm.state.collectAsStateWithLifecycle()
+    val state by vm.state.collectAsState()
     var currentTab by remember { mutableStateOf(MainTab.OVERVIEW) }
     var moreSubScreen by remember { mutableStateOf(MoreSubScreen.MENU) }
     var showAppSelector by remember { mutableStateOf(false) }

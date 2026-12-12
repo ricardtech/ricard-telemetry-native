@@ -6,6 +6,17 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.
 
 ---
 
+## [1.2.2] - 11/12/2026
+
+### Corrigido
+- **Crash `CompositionLocal LocalLifecycleOwner not present` (`gradle/libs.versions.toml`, `MainActivity.kt`)**:
+  - Causa raiz confirmada via `adb logcat`: incompatibilidade entre `composeBom = "2024.06.00"` (Compose UI `1.6.x`) e `lifecycle-runtime-compose:2.8.2` usando `collectAsStateWithLifecycle()`.
+  - Atualizado `composeBom` para `2024.09.03` (Compose UI `1.7.x` com `LocalLifecycleOwner` unificado) e substituído `collectAsStateWithLifecycle()` por `collectAsState()` em `MainActivity.kt`.
+- **Versão (`app/build.gradle.kts`, `build_remote.sh`)**: Atualizada para `1.2.2` (`versionCode = 10202`).
+
+### 📊 Métricas de Código
+- **Total**: **4.548 linhas** de código em **27 arquivos-fonte** (`17` `.kt` · `3` `.kts` · `7` `.xml`).
+
 ## [1.2.1] - 11/12/2026
 
 ### Corrigido
